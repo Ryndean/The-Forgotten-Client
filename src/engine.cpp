@@ -2174,6 +2174,11 @@ void Engine::onLMouseDown(Sint32 x, Sint32 y)
 
 	if(m_ingame)
 	{
+		// A press only drags what it lands on. The start point was only cleared once a drag began, so
+		// after a plain click a later press on nothing movable could drag the earlier item instead
+		m_moveItemX = SDL_MIN_SINT32;
+		m_moveItemY = SDL_MIN_SINT32;
+
 		GUI_Panel* gPanel = NULL;
 		for(std::vector<GUI_Panel*>::iterator it = m_panels.begin(), end = m_panels.end(); it != end; ++it)
 		{

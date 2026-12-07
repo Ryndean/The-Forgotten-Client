@@ -1217,8 +1217,15 @@ Tile* Map::findTile(Sint32 x, Sint32 y, iRect& gameWindow, Sint32 scaledSize, fl
 	}
 	topCreature = NULL;
 
-	Sint32 posX = ((x - gameWindow.x1) / scaledSize) + 1;
-	Sint32 posY = ((y - gameWindow.y1) / scaledSize) + 1;
+	// While the local creature steps the map is drawn shifted by its walk offset, so find the tile
+	// on the shifted grid, as the rect checks below do. Going by the unshifted grid often picked a
+	// tile whose rect doesn't hold the point, so nothing was found mid-step: a drag started while
+	// walking never began and its release went through as a plain click on the destination.
+	// Floored, as the shifted position can be just left of or above the window.
+	Sint32 relX = x - gameWindow.x1 + xOffset;
+	Sint32 relY = y - gameWindow.y1 + yOffset;
+	Sint32 posX = (relX >= 0 ? relX / scaledSize : (relX - scaledSize + 1) / scaledSize) + 1;
+	Sint32 posY = (relY >= 0 ? relY / scaledSize : (relY - scaledSize + 1) / scaledSize) + 1;
 	Sint32 z = lastVisibleFloor;
 	do
 	{
