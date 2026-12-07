@@ -211,13 +211,57 @@ void Tile::reRenderLyingCorpseNeighbours(Sint32 posX, Sint32 posY, bool stepCove
 	if(tile)
 		tile->reRenderTile(posX - 32, posY - 32, stepCover);
 
+	// A walking creature is kept on the later tile of its step. One walking between the north-west
+	// tile and the tile two west of this one is kept on that tile, and one walking between the north
+	// tile and the north-east tile on the north-east one. Neither of those is drawn again here, so
+	// the corpse covered such a walker until it landed: draw those walkers again too.
+	tile = g_map.getTile(Position(SDL_static_cast(Uint16, m_position.x - 2), m_position.y, m_position.z));
+	if(tile)
+		tile->reRenderStepWalkers(northWest, posX - 64, posY);
+
 	tile = g_map.getTile(north);
 	if(tile)
 		tile->reRenderTile(posX, posY - 32, stepCover);
 
+	tile = g_map.getTile(Position(SDL_static_cast(Uint16, m_position.x + 1), SDL_static_cast(Uint16, m_position.y - 1), m_position.z));
+	if(tile)
+		tile->reRenderStepWalkers(north, posX + 32, posY - 32);
+
 	tile = g_map.getTile(west);
 	if(tile)
 		tile->reRenderTile(posX - 32, posY, stepCover);
+}
+
+void Tile::reRenderStepWalkers(const Position& otherPos, Sint32 posX, Sint32 posY)
+{
+	// Draws again the creatures kept on this tile whose step starts or ends on otherPos (see
+	// reRenderLyingCorpseNeighbours). As when they were first drawn, the always-on-top items of the
+	// tile a walker is nearer to go over it, and this tile's go over all of its creatures. posX/posY
+	// is this tile's screen position without elevation.
+	bool drawn = false;
+	for(std::vector<Creature*>::iterator it = m_walkCreatures.begin(), end = m_walkCreatures.end(); it != end; ++it)
+	{
+		Creature* creature = (*it);
+		if(!creature->isWalkingCheck() || (creature->getStepFromPosition() != otherPos && creature->getStepToPosition() != otherPos))
+			continue;
+
+		creature->render(posX - m_tileElevation - creature->getWalkOffsetX(), posY - m_tileElevation - creature->getWalkOffsetY());
+		drawn = true;
+
+		const Position& stepPos = (creature->getWalkedPixels() < 16 ? creature->getStepFromPosition() : creature->getStepToPosition());
+		if(stepPos == otherPos)
+		{
+			Tile* otherTile = g_map.getTile(otherPos);
+			if(otherTile)
+			{
+				otherTile->renderTopItems(posX + (SDL_static_cast(Sint32, otherPos.x) - SDL_static_cast(Sint32, m_position.x)) * 32,
+					posY + (SDL_static_cast(Sint32, otherPos.y) - SDL_static_cast(Sint32, m_position.y)) * 32);
+			}
+		}
+	}
+
+	if(drawn)
+		renderTopItems(posX, posY);
 }
 
 void Tile::renderTopItems(Sint32 posX, Sint32 posY)

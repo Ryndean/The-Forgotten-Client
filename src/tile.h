@@ -49,6 +49,7 @@ class Tile
 
 		void render(Sint32 posX, Sint32 posY, bool visible_tile);
 		void reRenderTile(Sint32 posX, Sint32 posY, bool stepCover = true);
+		void reRenderStepWalkers(const Position& otherPos, Sint32 posX, Sint32 posY);
 		void reRenderLyingCorpseNeighbours(Sint32 posX, Sint32 posY, bool stepCover);
 		void renderTopItems(Sint32 posX, Sint32 posY);
 		bool renderAboveGround(Sint32 posX, Sint32 posY, bool westCreature = false);
