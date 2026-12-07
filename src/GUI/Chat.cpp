@@ -73,6 +73,14 @@ static iRect chatToggleButtonRect(const iRect& rect)
 	return iRect(rect.x1 + rect.x2 - CHAT_TOGGLE_BUTTON_W - 4, rect.y1 + rect.y2 - CHAT_TOGGLE_BUTTON_H - 2, CHAT_TOGGLE_BUTTON_W, CHAT_TOGGLE_BUTTON_H);
 }
 
+// Channel tabs are 96 px wide and grow to fit longer names (guild names, private chats).
+// A wider tab is drawn as the left half of the tab picture, a stretched middle and the right half.
+#define CHAT_TAB_MIN_WIDTH 96
+#define CHAT_TAB_MAX_WIDTH 192
+#define CHAT_TAB_TEXT_PADDING 16
+#define CHAT_TAB_MIDDLE_SX 4
+#define CHAT_TAB_MIDDLE_SW 88
+
 #define INVITE_PRIVATECHAT_TITLE "Invite player to private chat channel"
 #define INVITE_PRIVATECHAT_WIDTH 262
 #define INVITE_PRIVATECHAT_HEIGHT 124
@@ -980,14 +988,62 @@ Uint32 Chat::getHelpChannelId()
 	return 7;
 }
 
+static Sint32 chat_channelTabWidth(const Channel& channel)
+{
+	Sint32 width = SDL_static_cast(Sint32, g_engine.calculateFontWidth(CLIENT_FONT_OUTLINED, channel.channelName)) + CHAT_TAB_TEXT_PADDING;
+	return UTIL_max<Sint32>(CHAT_TAB_MIN_WIDTH, UTIL_min<Sint32>(CHAT_TAB_MAX_WIDTH, width));
+}
+
+static std::string chat_channelTabName(const Channel& channel)
+{
+	const Sint32 maxTextWidth = CHAT_TAB_MAX_WIDTH - CHAT_TAB_TEXT_PADDING;
+	const std::string& name = channel.channelName;
+	if(SDL_static_cast(Sint32, g_engine.calculateFontWidth(CLIENT_FONT_OUTLINED, name)) <= maxTextWidth)
+		return name;
+
+	Sint32 dotsWidth = SDL_static_cast(Sint32, g_engine.calculateFontWidth(CLIENT_FONT_OUTLINED, "..."));
+	size_t len = name.length();
+	while(len > 0 && SDL_static_cast(Sint32, g_engine.calculateFontWidth(CLIENT_FONT_OUTLINED, name, 0, len)) + dotsWidth > maxTextWidth)
+		--len;
+
+	std::string shortName = name.substr(0, len);
+	shortName.append("...");
+	return shortName;
+}
+
 std::pair<size_t, size_t> Chat::calculateChannelPages(iRect& rect)
 {
-	size_t maxChannels = SDL_static_cast(size_t, (rect.x2 - 100) / 96);
+	// first: the last tab the strip can start at (from there every remaining tab fits), 0 if all fit
+	// second: how many tabs fully fit, starting at the current tab
+	Sint32 areaWidth = rect.x2 - 100;
 	size_t channels = m_channels.size();
-	if(channels > maxChannels)
-		return std::make_pair(channels - maxChannels, maxChannels);
 
-	return std::make_pair(0, maxChannels);
+	size_t lastPage = channels;
+	Sint32 usedWidth = 0;
+	while(lastPage > 0)
+	{
+		Sint32 tabWidth = chat_channelTabWidth(m_channels[lastPage - 1]);
+		if(usedWidth + tabWidth > areaWidth)
+			break;
+
+		usedWidth += tabWidth;
+		--lastPage;
+	}
+	if(channels > 0 && lastPage >= channels)
+		lastPage = channels - 1;
+
+	size_t visibleTabs = 0;
+	usedWidth = 0;
+	for(size_t it = UTIL_min<size_t>(m_currentPage, lastPage); it < channels; ++it)
+	{
+		Sint32 tabWidth = chat_channelTabWidth(m_channels[it]);
+		if(usedWidth + tabWidth > areaWidth)
+			break;
+
+		usedWidth += tabWidth;
+		++visibleTabs;
+	}
+	return std::make_pair(lastPage, visibleTabs);
 }
 
 void Chat::onTextInput(const char* textInput)
@@ -1113,13 +1169,14 @@ void Chat::onLMouseDown(iRect& rect, Sint32 x, Sint32 y)
 	{
 		for(size_t it = m_currentPage, end = UTIL_min<size_t>(m_channels.size(), it + calculatedPages.second + 1); it != end; ++it)
 		{
-			irect = iRect(posX, rect.y1 + 5, 96, 18);
+			Sint32 tabWidth = chat_channelTabWidth(m_channels[it]);
+			irect = iRect(posX, rect.y1 + 5, tabWidth, 18);
 			if(irect.isPointInside(x, y))
 			{
 				m_selectedChannel = it;
 				return;
 			}
-			posX += 96;
+			posX += tabWidth;
 		}
 	}
 
@@ -1264,7 +1321,8 @@ void Chat::onRMouseUp(iRect& rect, Sint32 x, Sint32 y)
 
 			for(size_t it = m_currentPage, end = UTIL_min<size_t>(m_channels.size(), it + calculatedPages.second + 1); it != end; ++it)
 			{
-				irect = iRect(posX, rect.y1 + 5, 96, 18);
+				Sint32 tabWidth = chat_channelTabWidth(m_channels[it]);
+				irect = iRect(posX, rect.y1 + 5, tabWidth, 18);
 				if(irect.isPointInside(x, y))
 				{
 					selectedchannel = &m_channels[it];
@@ -1288,7 +1346,7 @@ void Chat::onRMouseUp(iRect& rect, Sint32 x, Sint32 y)
 					m_selectedChannel = it;
 					return;
 				}
-				posX += 96;
+				posX += tabWidth;
 			}
 			return;
 		}
@@ -1638,22 +1696,29 @@ void Chat::render(iRect& rect)
 	for(size_t it = m_currentPage, end = UTIL_min<size_t>(m_channels.size(), it + calculatedPages.second + 1); it != end; ++it)
 	{
 		Channel& currentChannel = m_channels[it];
-		if(m_selectedChannel == it)
-		{
-			renderer->drawPicture(GUI_UI_IMAGE, GUI_UI_ICON_ACTIVE_CHANNEL_X, GUI_UI_ICON_ACTIVE_CHANNEL_Y, posX, rect.y1 + 5, GUI_UI_ICON_ACTIVE_CHANNEL_W, GUI_UI_ICON_ACTIVE_CHANNEL_H);
-			g_engine.drawFont(CLIENT_FONT_OUTLINED, posX + 48, rect.y1 + 9, currentChannel.channelName, 223, 223, 223, CLIENT_FONT_ALIGN_CENTER);
-		}
+		Sint32 tabWidth = chat_channelTabWidth(currentChannel);
+		bool activeTab = (m_selectedChannel == it);
+		Sint32 tabX = (activeTab ? GUI_UI_ICON_ACTIVE_CHANNEL_X : GUI_UI_ICON_UNACTIVE_CHANNEL_X);
+		Sint32 tabY = (activeTab ? GUI_UI_ICON_ACTIVE_CHANNEL_Y : GUI_UI_ICON_UNACTIVE_CHANNEL_Y);
+		Sint32 tabH = (activeTab ? GUI_UI_ICON_ACTIVE_CHANNEL_H : GUI_UI_ICON_UNACTIVE_CHANNEL_H);
+		Sint32 halfW = CHAT_TAB_MIN_WIDTH / 2;
+		Sint32 middleW = tabWidth - CHAT_TAB_MIN_WIDTH;
+		renderer->drawPicture(GUI_UI_IMAGE, tabX, tabY, posX, rect.y1 + 5, halfW, tabH);
+		if(middleW > 0)
+			renderer->drawPictureRepeat(GUI_UI_IMAGE, tabX + CHAT_TAB_MIDDLE_SX, tabY, CHAT_TAB_MIDDLE_SW, tabH, posX + halfW, rect.y1 + 5, middleW, tabH);
+		renderer->drawPicture(GUI_UI_IMAGE, tabX + halfW, tabY, posX + halfW + middleW, rect.y1 + 5, CHAT_TAB_MIN_WIDTH - halfW, tabH);
+
+		std::string tabName = chat_channelTabName(currentChannel);
+		Sint32 textX = posX + tabWidth / 2;
+		if(activeTab)
+			g_engine.drawFont(CLIENT_FONT_OUTLINED, textX, rect.y1 + 9, tabName, 223, 223, 223, CLIENT_FONT_ALIGN_CENTER);
+		else if(currentChannel.highlightTime >= g_frameTime)
+			g_engine.drawFont(CLIENT_FONT_OUTLINED, textX, rect.y1 + 9, tabName, 250, 250, 250, CLIENT_FONT_ALIGN_CENTER);
+		else if(currentChannel.unreadMessage)
+			g_engine.drawFont(CLIENT_FONT_OUTLINED, textX, rect.y1 + 9, tabName, 250, 96, 96, CLIENT_FONT_ALIGN_CENTER);
 		else
-		{
-			renderer->drawPicture(GUI_UI_IMAGE, GUI_UI_ICON_UNACTIVE_CHANNEL_X, GUI_UI_ICON_UNACTIVE_CHANNEL_Y, posX, rect.y1 + 5, GUI_UI_ICON_UNACTIVE_CHANNEL_W, GUI_UI_ICON_UNACTIVE_CHANNEL_H);
-			if(currentChannel.highlightTime >= g_frameTime)
-				g_engine.drawFont(CLIENT_FONT_OUTLINED, posX + 48, rect.y1 + 9, currentChannel.channelName, 250, 250, 250, CLIENT_FONT_ALIGN_CENTER);
-			else if(currentChannel.unreadMessage)
-				g_engine.drawFont(CLIENT_FONT_OUTLINED, posX + 48, rect.y1 + 9, currentChannel.channelName, 250, 96, 96, CLIENT_FONT_ALIGN_CENTER);
-			else
-				g_engine.drawFont(CLIENT_FONT_OUTLINED, posX + 48, rect.y1 + 9, currentChannel.channelName, 127, 127, 127, CLIENT_FONT_ALIGN_CENTER);
-		}
-		posX += 96;
+			g_engine.drawFont(CLIENT_FONT_OUTLINED, textX, rect.y1 + 9, tabName, 127, 127, 127, CLIENT_FONT_ALIGN_CENTER);
+		posX += tabWidth;
 	}
 	renderer->disableClipRect();
 
