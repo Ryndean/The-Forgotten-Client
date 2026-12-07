@@ -277,29 +277,8 @@ void Map::render()
 				Tile* tile = m_tiles[z][y][x];
 				if(tile)
 				{
+					//A tile with a lying corpse draws the creatures north and west of it again itself (Tile::render)
 					tile->render(posX, posY, (m_cachedFirstFullGrounds[y][x] >= z));
-					if(tile->isCreatureLying())//Redraw tiles in <^ directions
-					{
-						Sint32 y2 = 1;
-						do
-						{
-							Sint32 x2 = 1;
-							do
-							{
-								if((x2 | y2) == 0)
-									continue;
-
-								Sint32 indexX = x - x2;
-								Sint32 indexY = y - y2;
-								if(indexX >= 0 && indexY >= 0)
-								{
-									tile = m_tiles[z][indexY][indexX];
-									if(tile)
-										tile->reRenderTile(posX - x2 * 32, posY - y2 * 32);
-								}
-							} while(--x2 >= 0);
-						} while(--y2 >= 0);
-					}
 					if(g_engine.getLightMode() != CLIENT_LIGHT_MODE_NONE && z == GAME_PLAYER_FLOOR + 1)
 					{
 						//Check for translucent on sea floor so if needed we draw small light source

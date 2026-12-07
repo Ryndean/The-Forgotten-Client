@@ -123,6 +123,27 @@ void Tile::render(Sint32 posX, Sint32 posY, bool visible_tile)
 		}
 	}
 
+	// A lying corpse's sprite reaches over the tiles north and west of this one, where it lies on
+	// the ground under whoever stands there. Those tiles were drawn before the corpse, so draw their
+	// creatures again over it. This has to come before this tile's own creatures: someone standing
+	// on the corpse is in front of the ones north and west of it. (Map::render used to do this after
+	// the whole tile, which put those creatures on top of the one standing on the corpse.)
+	if(m_lyingCorpses)
+	{
+		for(Sint32 y2 = 1; y2 >= 0; --y2)
+		{
+			for(Sint32 x2 = 1; x2 >= 0; --x2)
+			{
+				if((x2 | y2) == 0)
+					continue;
+
+				Tile* tile = g_map.getTile(Position(SDL_static_cast(Uint16, m_position.x - x2), SDL_static_cast(Uint16, m_position.y - y2), m_position.z));
+				if(tile)
+					tile->reRenderTile(posX - x2 * 32, posY - y2 * 32);
+			}
+		}
+	}
+
 	// An open door's leaf stands behind the creatures in the doorway, only its frame goes over them
 	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
 	{
