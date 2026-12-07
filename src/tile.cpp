@@ -25,8 +25,6 @@
 #include "effect.h"
 #include "thingManager.h"
 
-extern std::vector<Effect*> g_effects;
-
 Tile::~Tile()
 {
 	for(std::vector<Creature*>::iterator it = m_walkCreatures.begin(), end = m_walkCreatures.end(); it != end; ++it)
@@ -154,9 +152,10 @@ void Tile::render(Sint32 posX, Sint32 posY, bool visible_tile)
 		}
 		else
 		{
-			effect->setCachedX(posX);
-			effect->setCachedY(posY);
-			g_effects.push_back(effect);
+			// Drawn with its own tile, over the creatures here, as the old (7.x) clients do: tiles
+			// drawn later (south and east) cover it, e.g. a wall south of the player hides the
+			// effect's lower part just as it hides the player's feet
+			effect->render(posX, posY);
 			++it;
 		}
 	}
@@ -185,6 +184,14 @@ void Tile::reRenderTile(Sint32 posX, Sint32 posY)
 		Creature* creature = (*it);
 		if(creature->isWalkingCheck())
 			creature->render(posX - creature->getWalkOffsetX(), posY - creature->getWalkOffsetY());
+	}
+
+	// The creatures drawn again above would cover this tile's effects, which go over them
+	for(std::vector<Effect*>::iterator it = m_effects.begin(), end = m_effects.end(); it != end; ++it)
+	{
+		Effect* effect = (*it);
+		if(!effect->isDelayed() && !effect->canBeDeleted())
+			effect->render(posX, posY);
 	}
 
 	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)

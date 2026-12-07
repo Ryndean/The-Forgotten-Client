@@ -38,8 +38,6 @@ extern Engine g_engine;
 extern LightSystem g_light;
 extern Uint32 g_frameTime;
 
-std::vector<Effect*> g_effects;
-
 AStarNodes::AStarNodes(const Position& startPos) : openNodes(MAX_NODES_COMPLEXITY)
 {
 	nodesTable.resize(MAX_NODES_GRIDSIZE, -1);
@@ -109,7 +107,6 @@ AStarNode* AStarNodes::getNodeByPosition(Uint32 xy)
 
 Map::Map()
 {
-	g_effects.reserve(EFFECT_MAX_INGAME_EFFECTS);
 }
 
 Map::~Map()
@@ -229,7 +226,6 @@ void Map::render()
 	if(!m_localCreature) //If somehow we don't have localcreature avoid crashing
 		return;
 
-	g_effects.clear();
 	if(m_needUpdateCache)
 		updateCacheMap();
 
@@ -321,13 +317,6 @@ void Map::render()
 			} while(++x < GAME_MAP_WIDTH);
 			posY += 32;
 		} while(++y < GAME_MAP_HEIGHT);
-
-		for(std::vector<Effect*>::iterator it = g_effects.begin(), end = g_effects.end(); it != end; ++it)
-		{
-			Effect* effect = (*it);
-			effect->render(effect->getCachedX(), effect->getCachedY());
-		}
-		g_effects.clear();
 
 		Sint32 offsetZ = (z - SDL_static_cast(Sint32, m_centerPosition.z));
 		std::vector<DistanceEffect*>& distanceEffects = m_distanceEffects[z];
