@@ -52,6 +52,7 @@ class Item : public Thing
 		Uint16 getID();
 		Uint8 calculateAnimationPhase();
 		virtual void render(Sint32 posX, Sint32 posY, bool visible_tile);
+		bool isBiggerThanTile();
 
 		SDL_INLINE Sint32 getTopOrder() {return m_topOrder;}
 		SDL_INLINE Uint8 getAnimationCount() {return m_animCount;}

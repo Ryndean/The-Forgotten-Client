@@ -49,6 +49,9 @@ class Tile
 
 		void render(Sint32 posX, Sint32 posY, bool visible_tile);
 		void reRenderTile(Sint32 posX, Sint32 posY);
+		void renderTopItems(Sint32 posX, Sint32 posY);
+		bool renderAboveGround(Sint32 posX, Sint32 posY);
+		void renderStepCover(Creature* creature, Sint32 posX, Sint32 posY);
 		void renderInformations(Sint32 posX, Sint32 posY, Sint32 drawX, Sint32 drawY, float scale, bool visible);
 
 		Uint32 getThingStackPos(Thing* thing);

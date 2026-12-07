@@ -24,6 +24,9 @@
 #include "creature.h"
 #include "effect.h"
 #include "thingManager.h"
+#include "map.h"
+
+extern Map g_map;
 
 Tile::~Tile()
 {
@@ -133,7 +136,10 @@ void Tile::render(Sint32 posX, Sint32 posY, bool visible_tile)
 	{
 		Creature* creature = (*it);
 		if(creature->isWalkingCheck())
+		{
 			creature->render(posX - creature->getWalkOffsetX(), posY - creature->getWalkOffsetY());
+			renderStepCover(creature, posX + m_tileElevation, posY + m_tileElevation);
+		}
 	}
 
 	for(std::vector<Effect*>::iterator it = m_effects.begin(); it != m_effects.end();)
@@ -168,6 +174,150 @@ void Tile::render(Sint32 posX, Sint32 posY, bool visible_tile)
 	}
 }
 
+void Tile::renderTopItems(Sint32 posX, Sint32 posY)
+{
+	// The always-on-top items (open doors, archways), which go over the creatures on the tile
+	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
+	{
+		Item* item = (*it);
+		if(item->getTopOrder() == 3)
+			item->render(posX, posY, true);
+	}
+}
+
+bool Tile::renderAboveGround(Sint32 posX, Sint32 posY)
+{
+	// What render() draws above the ground, in the same order and at the same elevations, without
+	// changing anything (renderStepCover draws a tile again over a creature drawn later in the
+	// frame). Returns whether anything was drawn. The ground and its borders lie flat, under
+	// everything, and aren't drawn again - except those bigger than a tile, such as the 2x2 mountain
+	// grounds: they reach over the tile west of them like a wall, so they cover what that tile drew,
+	// and leaving them out let mountain pieces pop over them
+	bool drawn = false;
+	Sint32 elevation = 0;
+	if(m_ground)
+	{
+		if(m_ground->isBiggerThanTile())
+		{
+			m_ground->render(posX, posY, true);
+			drawn = true;
+		}
+		if(m_ground->hasElevation())
+			elevation = UTIL_min<Sint32>(ITEM_MAX_ELEVATION, m_ground->getElevation());
+	}
+
+	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
+	{
+		Item* item = (*it);
+		if(item->getTopOrder() == 3)
+			continue;
+
+		if(item->getTopOrder() != 1 || item->isBiggerThanTile())
+		{
+			item->render(posX - elevation, posY - elevation, true);
+			drawn = true;
+		}
+		if(item->hasElevation())
+			elevation = UTIL_min<Sint32>(ITEM_MAX_ELEVATION, elevation + item->getElevation());
+	}
+
+	for(std::vector<Item*>::reverse_iterator it = m_downItems.rbegin(), end = m_downItems.rend(); it != end; ++it)
+	{
+		Item* item = (*it);
+		item->render(posX - elevation, posY - elevation, true);
+		drawn = true;
+		if(item->hasElevation())
+			elevation = UTIL_min<Sint32>(ITEM_MAX_ELEVATION, elevation + item->getElevation());
+	}
+
+	posX -= elevation;
+	posY -= elevation;
+	for(std::vector<Creature*>::reverse_iterator it = m_creatures.rbegin(), end = m_creatures.rend(); it != end; ++it)
+	{
+		Creature* creature = (*it);
+		if(!creature->isWalkingCheck())
+		{
+			creature->render(posX, posY);
+			drawn = true;
+		}
+	}
+
+	for(std::vector<Creature*>::iterator it = m_walkCreatures.begin(), end = m_walkCreatures.end(); it != end; ++it)
+	{
+		Creature* creature = (*it);
+		if(creature->isWalkingCheck())
+		{
+			creature->render(posX - creature->getWalkOffsetX(), posY - creature->getWalkOffsetY());
+			drawn = true;
+		}
+	}
+
+	for(std::vector<Effect*>::iterator it = m_effects.begin(), end = m_effects.end(); it != end; ++it)
+	{
+		Effect* effect = (*it);
+		if(!effect->isDelayed() && !effect->canBeDeleted())
+		{
+			effect->render(posX, posY);
+			drawn = true;
+		}
+	}
+
+	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
+	{
+		Item* item = (*it);
+		if(item->getTopOrder() == 3)
+		{
+			item->render(posX + elevation, posY + elevation, true);
+			drawn = true;
+		}
+	}
+	return drawn;
+}
+
+void Tile::renderStepCover(Creature* creature, Sint32 posX, Sint32 posY)
+{
+	// A walking creature is drawn with whichever tile of its step is drawn last (the south or east
+	// one), so the ground there can't paint over its feet. While it is nearer the step's other tile
+	// (the first half of the step for the tile it leaves, the second half for the one it enters) it
+	// belongs in the draw order with that tile, as when it stands there: under the tile's
+	// always-on-top items (an open door, an archway; renderTopItems), and under what the tiles after
+	// it in its row draw, such as the wall east of a doorway, whose left end overlaps the doorway.
+	// Draw those again over the creature. So walking out of a doorway southward keeps it behind the
+	// frame and the wall until halfway, and walking in from the south puts it behind them from
+	// halfway. The ground and its borders are not drawn again: the creature stands on them.
+	// posX/posY is this tile's screen position without elevation.
+	const Position& stepPos = (creature->getWalkedPixels() < 16 ? creature->getStepFromPosition() : creature->getStepToPosition());
+	if(stepPos.z != m_position.z)
+		return;
+
+	// Only a tile drawn before this one: a row above, or this row further west
+	if(stepPos.y > m_position.y || (stepPos.y == m_position.y && stepPos.x >= m_position.x))
+		return;
+
+	Sint32 stepX = posX + (SDL_static_cast(Sint32, stepPos.x) - SDL_static_cast(Sint32, m_position.x)) * 32;
+	Sint32 stepY = posY + (SDL_static_cast(Sint32, stepPos.y) - SDL_static_cast(Sint32, m_position.y)) * 32;
+	Tile* stepTile = g_map.getTile(stepPos);
+	if(stepTile)
+		stepTile->renderTopItems(stepX, stepY);
+
+	// In this row the step tile is the one just west of this tile, so nothing is drawn in between
+	if(stepPos.y == m_position.y)
+		return;
+
+	// The rest of its row was drawn after it. A sprite reaches at most one tile west of its own, so
+	// drawing a tile again can cover the left end of the next tile's sprites: carry on east while a
+	// tile draws anything. Always try the first two, since a diagonal step reaches a column east.
+	Position eastPos = stepPos;
+	for(Sint32 i = 1; i < GAME_MAP_WIDTH; ++i)
+	{
+		++eastPos.x;
+		Tile* eastTile = g_map.getTile(eastPos);
+		bool drawn = (eastTile && eastTile->renderAboveGround(stepX + i * 32, stepY));
+		if(!drawn && i >= 2)
+			break;
+	}
+}
+
 void Tile::reRenderTile(Sint32 posX, Sint32 posY)
 {
 	posX -= m_tileElevation;
@@ -183,7 +333,10 @@ void Tile::reRenderTile(Sint32 posX, Sint32 posY)
 	{
 		Creature* creature = (*it);
 		if(creature->isWalkingCheck())
+		{
 			creature->render(posX - creature->getWalkOffsetX(), posY - creature->getWalkOffsetY());
+			renderStepCover(creature, posX + m_tileElevation, posY + m_tileElevation);
+		}
 	}
 
 	// The creatures drawn again above would cover this tile's effects, which go over them

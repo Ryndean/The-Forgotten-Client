@@ -130,6 +130,9 @@ class Creature : public Thing
 		SDL_INLINE Sint32 getWalkOffsetY() {return m_walkOffsetY;}
 		SDL_INLINE Direction getDirection() {return m_direction;}
 		SDL_INLINE Direction getWalkDirection() {return m_walkDirection;}
+		SDL_INLINE Sint32 getWalkedPixels() {return m_walkedPixels;}
+		SDL_INLINE const Position& getStepFromPosition() {return m_stepFromPosition;}
+		SDL_INLINE const Position& getStepToPosition() {return m_stepToPosition;}
 		SDL_INLINE Uint32 getWalkStartTime() {return m_walkStartTime;}
 
 		std::pair<Sint32, Sint32> getDisplacement();
@@ -161,6 +164,8 @@ class Creature : public Thing
 		Sint32 m_walkedPixels = 0;
 		Sint32 m_walkOffsetX = 0;
 		Sint32 m_walkOffsetY = 0;
+		Position m_stepFromPosition; // the two tiles of the current or last step
+		Position m_stepToPosition;
 
 		Sint32 m_shieldX = -1;
 		Sint32 m_shieldY = -1;

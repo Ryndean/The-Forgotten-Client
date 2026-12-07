@@ -328,6 +328,13 @@ void Item::render(Sint32 posX, Sint32 posY, bool)
 	}
 }
 
+bool Item::isBiggerThanTile()
+{
+	// Drawn beyond its own tile (sprites reach up and left): mountain grounds, walls, big objects
+	FrameGroup& frame = m_thingType->m_frameGroup[ThingFrameGroup_Default];
+	return (frame.m_width > 1 || frame.m_height > 1 || m_thingType->hasFlag(ThingAttribute_Displacement));
+}
+
 void Item1X1::render(Sint32 posX, Sint32 posY, bool visible_tile)
 {
 	if(m_thingType->hasFlag(ThingAttribute_Displacement))

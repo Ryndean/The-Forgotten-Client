@@ -57,6 +57,8 @@ void Creature::move(const Position& fromPos, const Position& toPos, Tile* oldTil
 
 		newTile->addThing(this, (g_clientVersion < 853), true);
 	}
+	m_stepFromPosition = fromPos;
+	m_stepToPosition = toPos;
 	if(fromPos.x > toPos.x)
 	{
 		m_direction = DIRECTION_WEST;
