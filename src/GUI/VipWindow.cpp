@@ -1021,7 +1021,7 @@ void UTIL_changeVipStatus(Uint32 playerGUID, Uint8 status)
 				if(status == VIP_STATUS_ONLINE)
 					SDL_snprintf(g_buffer, sizeof(g_buffer), "%s has logged in.", vipPlayer.playerName.c_str());
 				else
-					SDL_snprintf(g_buffer, sizeof(g_buffer), "%s has logged out", vipPlayer.playerName.c_str());
+					SDL_snprintf(g_buffer, sizeof(g_buffer), "%s has logged out.", vipPlayer.playerName.c_str());
 
 				g_game.processTextMessage(MessageFailure, g_buffer);
 			}
