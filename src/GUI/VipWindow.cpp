@@ -986,9 +986,15 @@ void UTIL_resetVipPlayers()
 
 void UTIL_addVipPlayer(Uint32 playerGUID, const std::string& playerName, const std::string& description, Uint32 iconId, bool notifyLogin, Uint8 status, std::vector<Uint8>& groups)
 {
+	// A VIP the server sends again is updated rather than listed twice
 	g_vips.emplace(playerName);
-	g_vipPlayers.emplace_back();
-	VipPlayers& vipPlayer = g_vipPlayers.back();
+	std::vector<VipPlayers>::iterator existing = std::find_if(g_vipPlayers.begin(), g_vipPlayers.end(), [playerGUID](const VipPlayers& vip) {return vip.playerGUID == playerGUID;});
+	if(existing == g_vipPlayers.end())
+	{
+		g_vipPlayers.emplace_back();
+		existing = g_vipPlayers.end() - 1;
+	}
+	VipPlayers& vipPlayer = (*existing);
 	vipPlayer.playerGUID = playerGUID;
 	vipPlayer.playerName = playerName;
 	vipPlayer.description = description;
