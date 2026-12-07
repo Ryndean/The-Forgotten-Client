@@ -72,7 +72,7 @@ class Tile
 		void removeMagicEffects(Uint16 effectId);
 
 		bool isLookingPossible();
-		bool isWalkable();
+		bool isWalkable(bool countCreatures = true);
 		bool isPathable();
 		Sint32 getHeightCount();
 		bool mustHookEast();

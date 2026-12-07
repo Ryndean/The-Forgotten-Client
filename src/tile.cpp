@@ -742,12 +742,12 @@ bool Tile::isLookingPossible()
 	return false;
 }
 
-bool Tile::isWalkable()
+bool Tile::isWalkable(bool countCreatures)
 {
 	if(!m_ground || (m_ground->getThingType() && m_ground->getThingType()->hasFlag(ThingAttribute_NotWalkable)))
 		return false;
 
-	for(std::vector<Creature*>::iterator it = m_creatures.begin(), end = m_creatures.end(); it != end; ++it)
+	for(std::vector<Creature*>::iterator it = countCreatures ? m_creatures.begin() : m_creatures.end(), end = m_creatures.end(); it != end; ++it)
 	{
 		Creature* creature = (*it);
 		if(creature->isUnpassable())
@@ -927,7 +927,12 @@ Uint16 Tile::getGroundSpeed()
 
 Uint16 Tile::getMinimapSpeed()
 {
-	if(!isWalkable())
+	// Only the ground and the items decide whether the automap keeps a tile walkable. Creatures move
+	// on, but the automap only rewrites a tile when its items change or it comes into view again, so
+	// counting them saved every tile a monster - or the player, arriving on a floor - stood on as
+	// blocked. Minimap clicks that had to path through such a tile out of view then said "There is
+	// no way." (or "Sorry, not possible." on it) about places just walked through.
+	if(!isWalkable(false))
 		return 0;
 
 	return getGroundSpeed();
