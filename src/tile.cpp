@@ -123,6 +123,14 @@ void Tile::render(Sint32 posX, Sint32 posY, bool visible_tile)
 		}
 	}
 
+	// An open door's leaf stands behind the creatures in the doorway, only its frame goes over them
+	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
+	{
+		Item* item = (*it);
+		if(item->getTopOrder() == 3)
+			item->renderOnTop(posX, posY, false);
+	}
+
 	posX -= m_tileElevation;
 	posY -= m_tileElevation;
 	for(std::vector<Creature*>::reverse_iterator it = m_creatures.rbegin(), end = m_creatures.rend(); it != end; ++it)
@@ -170,18 +178,18 @@ void Tile::render(Sint32 posX, Sint32 posY, bool visible_tile)
 	{
 		Item* item = (*it);
 		if(item->getTopOrder() == 3)
-			item->render(posX + m_tileElevation, posY + m_tileElevation, visible_tile);
+			item->renderOnTop(posX + m_tileElevation, posY + m_tileElevation, true, visible_tile);
 	}
 }
 
 void Tile::renderTopItems(Sint32 posX, Sint32 posY)
 {
-	// The always-on-top items (open doors, archways), which go over the creatures on the tile
+	// The part of the always-on-top items that goes over creatures (an open door's frame, not its leaf)
 	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
 	{
 		Item* item = (*it);
 		if(item->getTopOrder() == 3)
-			item->render(posX, posY, true);
+			item->renderOnTop(posX, posY, true);
 	}
 }
 
@@ -230,6 +238,13 @@ bool Tile::renderAboveGround(Sint32 posX, Sint32 posY)
 			elevation = UTIL_min<Sint32>(ITEM_MAX_ELEVATION, elevation + item->getElevation());
 	}
 
+	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
+	{
+		Item* item = (*it);
+		if(item->getTopOrder() == 3)
+			item->renderOnTop(posX, posY, false);
+	}
+
 	posX -= elevation;
 	posY -= elevation;
 	for(std::vector<Creature*>::reverse_iterator it = m_creatures.rbegin(), end = m_creatures.rend(); it != end; ++it)
@@ -267,7 +282,7 @@ bool Tile::renderAboveGround(Sint32 posX, Sint32 posY)
 		Item* item = (*it);
 		if(item->getTopOrder() == 3)
 		{
-			item->render(posX + elevation, posY + elevation, true);
+			item->renderOnTop(posX + elevation, posY + elevation, true);
 			drawn = true;
 		}
 	}
@@ -279,13 +294,13 @@ void Tile::renderStepCover(Creature* creature, Sint32 posX, Sint32 posY)
 	// A walking creature is drawn with whichever tile of its step is drawn last (the south or east
 	// one), so the ground there can't paint over its feet. While it is nearer the step's other tile
 	// (the first half of the step for the tile it leaves, the second half for the one it enters) it
-	// belongs in the draw order with that tile, as when it stands there: under the tile's
-	// always-on-top items (an open door, an archway; renderTopItems), and under what the tiles after
-	// it in its row draw, such as the wall east of a doorway, whose left end overlaps the doorway.
-	// Draw those again over the creature. So walking out of a doorway southward keeps it behind the
-	// frame and the wall until halfway, and walking in from the south puts it behind them from
-	// halfway. The ground and its borders are not drawn again: the creature stands on them.
-	// posX/posY is this tile's screen position without elevation.
+	// belongs in the draw order with that tile, as when it stands there: under the front part of the
+	// tile's always-on-top items (an open door's frame, an archway; renderTopItems), and under what
+	// the tiles after it in its row draw, such as the wall east of a doorway, whose left end overlaps
+	// the doorway. Draw those again over the creature. So walking out of a doorway southward keeps
+	// it behind the frame and the wall until halfway, and walking in from the south puts it behind
+	// them from halfway. The ground and its borders are not drawn again: the creature stands on
+	// them. posX/posY is this tile's screen position without elevation.
 	const Position& stepPos = (creature->getWalkedPixels() < 16 ? creature->getStepFromPosition() : creature->getStepToPosition());
 	if(stepPos.z != m_position.z)
 		return;
@@ -320,6 +335,13 @@ void Tile::renderStepCover(Creature* creature, Sint32 posX, Sint32 posY)
 
 void Tile::reRenderTile(Sint32 posX, Sint32 posY)
 {
+	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
+	{
+		Item* item = (*it);
+		if(item->getTopOrder() == 3)
+			item->renderOnTop(posX, posY, false);
+	}
+
 	posX -= m_tileElevation;
 	posY -= m_tileElevation;
 	for(std::vector<Creature*>::reverse_iterator it = m_creatures.rbegin(), end = m_creatures.rend(); it != end; ++it)
@@ -351,7 +373,7 @@ void Tile::reRenderTile(Sint32 posX, Sint32 posY)
 	{
 		Item* item = (*it);
 		if(item->getTopOrder() == 3)
-			item->render(posX + m_tileElevation, posY + m_tileElevation, true);
+			item->renderOnTop(posX + m_tileElevation, posY + m_tileElevation, true);
 	}
 }
 
