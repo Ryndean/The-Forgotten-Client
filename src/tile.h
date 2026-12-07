@@ -92,6 +92,7 @@ class Tile
 		SDL_INLINE Position& getPosition() {return m_position;}
 
 		bool hasground();
+		bool hasBottomItem();
 		bool isFullground();
 		bool isLookPossible();
 		bool limitsFloorsView(bool isFreeView);

@@ -1259,9 +1259,9 @@ Tile* Map::findTile(Sint32 x, Sint32 y, iRect& gameWindow, Sint32 scaledSize, fl
 				{
 					if(tile->isLookingPossible())
 					{
-						//When we don't have ground let's see if we can get another tile
+						//When we don't have ground or a wall let's see if we can get another tile
 						bestPossibleTile = tile;
-						if(tile->hasground())
+						if(tile->hasground() || tile->hasBottomItem())
 							return bestPossibleTile;
 					}
 				}

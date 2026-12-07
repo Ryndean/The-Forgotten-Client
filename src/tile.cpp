@@ -970,6 +970,19 @@ bool Tile::hasground()
 	return false;
 }
 
+// Walls and other "on bottom" items. On upper floors a wall often stands on a tile without ground,
+// and it must still be what you look at or click there, not the floor below
+bool Tile::hasBottomItem()
+{
+	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
+	{
+		ThingType* ttype = (*it)->getThingType();
+		if(ttype && ttype->hasFlag(ThingAttribute_OnBottom) && !ttype->hasFlag(ThingAttribute_LookThrough))
+			return true;
+	}
+	return false;
+}
+
 bool Tile::isFullground()
 {
 	if(m_ground && m_ground->getThingType() && m_ground->getThingType()->hasFlag(ThingAttribute_FullGround))
