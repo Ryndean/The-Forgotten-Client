@@ -252,11 +252,11 @@ class Engine
 		SDL_INLINE Uint8 getLightMode() {return m_lightMode;}
 
 		SDL_INLINE void setBattleSortMethod(SortMethods sortMethod) {m_battleSortMethod = sortMethod;}
-		SDL_INLINE void setBuddySortMethod(VipSortMethods sortMethod) {m_buddySortmethod = sortMethod;}
+		void setBuddySortMethod(VipSortMethods sortMethod);
 		SDL_INLINE void setBuddyHideOffline(bool hideOffline) {m_buddyHideOffline = hideOffline;}
 		SDL_INLINE void setBuddyHideGroups(bool hideGroups) {m_buddyHideGroups = hideGroups;}
 		SDL_INLINE SortMethods getBattleSortMethod() {return m_battleSortMethod;}
-		SDL_INLINE VipSortMethods getBuddySortMethod() {return m_buddySortmethod;}
+		SDL_INLINE VipSortMethods getBuddySortMethod(size_t priority) {return m_buddySortMethods[priority];}
 		SDL_INLINE bool getBuddyHideOffline() {return m_buddyHideOffline;}
 		SDL_INLINE bool getBuddyHideGroups() {return m_buddyHideGroups;}
 		
@@ -481,7 +481,7 @@ class Engine
 		bool m_canAddRightPanel = false;
 
 		SortMethods m_battleSortMethod = Sort_Ascending_Time;
-		VipSortMethods m_buddySortmethod = Vip_Sort_Name;
+		VipSortMethods m_buddySortMethods[3] = {Vip_Sort_Name, Vip_Sort_Status, Vip_Sort_Type};
 		bool m_buddyHideOffline = false;
 		bool m_buddyHideGroups = false;
 

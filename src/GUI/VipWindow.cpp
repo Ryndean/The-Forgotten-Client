@@ -309,8 +309,7 @@ void vip_Events(Uint32 event, Sint32 status)
 						vipPlayer.notifyLogin = notifyLogin;
 						vipPlayer.groups = std::move(groups);
 						g_recreateVipWindow = true;
-						if(g_engine.getBuddySortMethod() == Vip_Sort_Type)
-							g_needSortVips = true;
+						g_needSortVips = true;
 
 						break;
 					}
@@ -499,7 +498,7 @@ void vip_Events(Uint32 event, Sint32 status)
 		break;
 		case VIP_POPUP_SORT_NAME:
 		{
-			if(g_engine.getBuddySortMethod() != Vip_Sort_Name)
+			if(g_engine.getBuddySortMethod(0) != Vip_Sort_Name)
 			{
 				g_engine.setBuddySortMethod(Vip_Sort_Name);
 				g_needSortVips = true;
@@ -508,7 +507,7 @@ void vip_Events(Uint32 event, Sint32 status)
 		break;
 		case VIP_POPUP_SORT_TYPE:
 		{
-			if(g_engine.getBuddySortMethod() != Vip_Sort_Type)
+			if(g_engine.getBuddySortMethod(0) != Vip_Sort_Type)
 			{
 				g_engine.setBuddySortMethod(Vip_Sort_Type);
 				g_needSortVips = true;
@@ -517,7 +516,7 @@ void vip_Events(Uint32 event, Sint32 status)
 		break;
 		case VIP_POPUP_SORT_STATUS:
 		{
-			if(g_engine.getBuddySortMethod() != Vip_Sort_Status)
+			if(g_engine.getBuddySortMethod(0) != Vip_Sort_Status)
 			{
 				g_engine.setBuddySortMethod(Vip_Sort_Status);
 				g_needSortVips = true;
@@ -712,16 +711,49 @@ void UTIL_createEditGroup(VipGroups& vipGroup)
 	g_engine.addWindow(newWindow);
 }
 
+// Online first, then pending, then offline
+static Uint8 vipStatusRank(Uint8 status)
+{
+	return (status == VIP_STATUS_ONLINE ? 0 : (status == VIP_STATUS_PENDING ? 1 : 2));
+}
+
+// Compares by each method of the sort order in turn. Names compare case-insensitively, so
+// "de Mort" sorts among the d's, and the name is always last so equal VIPs keep their order.
+static bool vipLess(const VipPlayers& a, const VipPlayers& b)
+{
+	for(size_t i = 0; i < 3; ++i)
+	{
+		switch(g_engine.getBuddySortMethod(i))
+		{
+			case Vip_Sort_Name:
+			{
+				int cmp = SDL_strcasecmp(a.playerName.c_str(), b.playerName.c_str());
+				if(cmp != 0)
+					return cmp < 0;
+			}
+			break;
+			case Vip_Sort_Status:
+			{
+				Uint8 rankA = vipStatusRank(a.status), rankB = vipStatusRank(b.status);
+				if(rankA != rankB)
+					return rankA < rankB;
+			}
+			break;
+			case Vip_Sort_Type:
+			{
+				if(a.iconId != b.iconId)
+					return a.iconId < b.iconId;
+			}
+			break;
+			default: break;
+		}
+	}
+	return a.playerGUID < b.playerGUID;
+}
+
 void UTIL_sortVipWindow()
 {
-	VipSortMethods sortMethod = g_engine.getBuddySortMethod();
-	switch(sortMethod)
-	{
-		case Vip_Sort_Name: std::sort(g_vipPlayers.begin(), g_vipPlayers.end(), [](VipPlayers& a, VipPlayers& b) -> bool {return a.playerName < b.playerName;}); break;
-		case Vip_Sort_Status: std::sort(g_vipPlayers.begin(), g_vipPlayers.end(), [](VipPlayers& a, VipPlayers& b) -> bool {return a.status < b.status;}); break;
-		case Vip_Sort_Type: std::sort(g_vipPlayers.begin(), g_vipPlayers.end(), [](VipPlayers& a, VipPlayers& b) -> bool {return a.iconId < b.iconId;}); break;
-		default: break;
-	}
+	std::sort(g_vipPlayers.begin(), g_vipPlayers.end(), &vipLess);
 	g_recreateVipWindow = true;
 }
 
@@ -874,7 +906,15 @@ void UTIL_createVipPopupMenu(Sint32 x, Sint32 y, VipAction& action)
 {
 	g_lastVipAction = action;
 
-	VipSortMethods sortMethod = g_engine.getBuddySortMethod();
+	// Ticked: every method that decides the order, which is all of them up to and including the name
+	bool sortActive[3] = {false, false, false};
+	for(size_t i = 0; i < 3; ++i)
+	{
+		VipSortMethods method = g_engine.getBuddySortMethod(i);
+		sortActive[method] = true;
+		if(method == Vip_Sort_Name)
+			break;
+	}
 	GUI_ContextMenu* newMenu = new GUI_ContextMenu();
 	if(action.type == VIP_ACTION_PLAYER)
 	{
@@ -919,9 +959,9 @@ void UTIL_createVipPopupMenu(Sint32 x, Sint32 y, VipAction& action)
 		newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, VIP_POPUP_ADD_GROUP, "Add new group", "");
 
 	newMenu->addSeparator();
-	newMenu->addContextMenu((sortMethod == Vip_Sort_Name ? CONTEXTMENU_STYLE_CHECKED : CONTEXTMENU_STYLE_UNCHECKED), VIP_POPUP_SORT_NAME, "Sort by name", "");
-	newMenu->addContextMenu((sortMethod == Vip_Sort_Type ? CONTEXTMENU_STYLE_CHECKED : CONTEXTMENU_STYLE_UNCHECKED), VIP_POPUP_SORT_TYPE, "Sort by type", "");
-	newMenu->addContextMenu((sortMethod == Vip_Sort_Status ? CONTEXTMENU_STYLE_CHECKED : CONTEXTMENU_STYLE_UNCHECKED), VIP_POPUP_SORT_STATUS, "Sort by status", "");
+	newMenu->addContextMenu((sortActive[Vip_Sort_Name] ? CONTEXTMENU_STYLE_CHECKED : CONTEXTMENU_STYLE_UNCHECKED), VIP_POPUP_SORT_NAME, "Sort by name", "");
+	newMenu->addContextMenu((sortActive[Vip_Sort_Type] ? CONTEXTMENU_STYLE_CHECKED : CONTEXTMENU_STYLE_UNCHECKED), VIP_POPUP_SORT_TYPE, "Sort by type", "");
+	newMenu->addContextMenu((sortActive[Vip_Sort_Status] ? CONTEXTMENU_STYLE_CHECKED : CONTEXTMENU_STYLE_UNCHECKED), VIP_POPUP_SORT_STATUS, "Sort by status", "");
 	newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, VIP_POPUP_HIDE_PLAYER, (g_engine.getBuddyHideOffline() ? "Show offline VIPs" : "Hide offline VIPs"), "");
 	if(g_game.hasGameFeature(GAME_FEATURE_VIP_GROUPS))
 		newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, VIP_POPUP_HIDE_GROUP, (g_engine.getBuddyHideGroups() ? "Show groups" : "Hide groups"), "");
@@ -967,9 +1007,7 @@ void UTIL_changeVipStatus(Uint32 playerGUID, Uint8 status)
 		VipPlayers& vipPlayer = (*it);
 		if(vipPlayer.playerGUID == playerGUID)
 		{
-			if(g_engine.getBuddySortMethod() == Vip_Sort_Status)
-				g_needSortVips = true;
-
+			g_needSortVips = true;
 			vipPlayer.status = status;
 			g_recreateVipWindow = true;
 			if(vipPlayer.notifyLogin && status != VIP_STATUS_PENDING)

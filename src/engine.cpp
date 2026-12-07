@@ -507,9 +507,27 @@ void Engine::loadCFG()
 			data.pop_back();
 			data.erase(data.begin());
 
+			// Kept only when it lists each of the three methods once
 			StringVector sortData = UTIL_explodeString(data, ",");
 			if(sortData.size() == 3)
-				m_buddySortmethod = SDL_static_cast(VipSortMethods, SDL_strtoul(sortData[0].c_str(), NULL, 10));
+			{
+				VipSortMethods methods[3];
+				Uint32 seen = 0;
+				for(size_t i = 0; i < 3; ++i)
+				{
+					Uint32 method = SDL_static_cast(Uint32, SDL_strtoul(sortData[i].c_str(), NULL, 10));
+					if(method > Vip_Sort_Type)
+						break;
+
+					methods[i] = SDL_static_cast(VipSortMethods, method);
+					seen |= (1 << method);
+				}
+				if(seen == 7)
+				{
+					for(size_t i = 0; i < 3; ++i)
+						m_buddySortMethods[i] = methods[i];
+				}
+			}
 		}
 		data = cfg.fetchKey("BuddyHideOffline");
 		m_buddyHideOffline = (data == "yes" ? true : false);
@@ -808,7 +826,7 @@ void Engine::saveCFG()
 
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%u", SDL_static_cast(Uint32, m_battleSortMethod));
 		cfg.insertKey("BattleSortmethod", std::string(g_buffer, SDL_static_cast(size_t, len)));
-		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%s", (m_buddySortmethod == 0 ? "(0,1,2)" : m_buddySortmethod == 1 ? "(1,2,0)" : "(2,0,1)"));
+		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "(%u,%u,%u)", SDL_static_cast(Uint32, m_buddySortMethods[0]), SDL_static_cast(Uint32, m_buddySortMethods[1]), SDL_static_cast(Uint32, m_buddySortMethods[2]));
 		cfg.insertKey("BuddySortmethods", std::string(g_buffer, SDL_static_cast(size_t, len)));
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%s", (m_buddyHideOffline ? "yes" : "no"));
 		cfg.insertKey("BuddyHideOffline", std::string(g_buffer, SDL_static_cast(size_t, len)));
@@ -5042,6 +5060,17 @@ void Engine::processGameEnd()
 	clearWindows();
 	clearPanels();
 	checkReleaseQueue();
+}
+
+void Engine::setBuddySortMethod(VipSortMethods sortMethod)
+{
+	// Move it to the front; the others keep their order behind it
+	size_t pos = 0;
+	while(pos < 2 && m_buddySortMethods[pos] != sortMethod)
+		++pos;
+	for(; pos > 0; --pos)
+		m_buddySortMethods[pos] = m_buddySortMethods[pos - 1];
+	m_buddySortMethods[0] = sortMethod;
 }
 
 void Engine::setVipData(Uint32 playerGUID, const std::string& description, Uint32 iconId, bool notifyLogin)
