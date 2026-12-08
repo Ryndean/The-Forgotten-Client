@@ -60,6 +60,8 @@ void Game::reset()
 	m_serverUpdate = false;
 	m_movementDeferred = false;
 	m_startingAutoWalk = false;
+	m_stopWalkPending = false;
+	m_takeoverWalkStartTime = 0;
 	m_autoWalkDestination = Position(0xFFFF, 0xFFFF, 0xFF);
 	m_limitWalkDestination = Position(0xFFFF, 0xFFFF, 0xFF);
 	m_lastCancelWalkPos = Position(0xFFFF, 0xFFFF, 0xFF);
@@ -593,6 +595,26 @@ void Game::processTextMessage(MessageMode mode, const std::string& text, Uint32 
 
 void Game::processWalkCancel(Direction direction)
 {
+	Creature* player = g_map.getLocalCreature();
+
+	// Taking over a map walk with a movement key. Servers that queue a player's steps the way the
+	// original game server did (e.g. TVP) handle the stop sent by stopAutoWalk() only at their next
+	// walk tick, so the key's first step usually arrives while the rest of the map walk is still
+	// queued. The server then drops those steps, answers with this cancel (facing the old way) and
+	// queues the step it was just asked for. So this cancel is about the abandoned walk, not about
+	// the step now sliding: that one is confirmed a moment later. Cutting it here made the
+	// character twitch back and turn towards the old route before walking on. Only a cancel that
+	// arrives while that very step is still an unconfirmed prewalk is skipped; every other cancel
+	// is handled as before.
+	m_stopWalkPending = false;
+	if(m_takeoverWalkStartTime != 0)
+	{
+		bool takeoverStep = (player && player->isPreWalking() && player->getWalkStartTime() == m_takeoverWalkStartTime);
+		m_takeoverWalkStartTime = 0;
+		if(takeoverStep)
+			return;
+	}
+
 	// === Walk-cancel retry system ===
 	// Extends the resend fix (719f6cd) with a scheduled, resynced retry so a multi-step auto-walk
 	// survives the cancel too. Parts of the system (grep m_walkRetryTime to find them all):
@@ -614,7 +636,6 @@ void Game::processWalkCancel(Direction direction)
 	if(m_autoWalkDestination.x != 0xFFFF)
 		m_walkRetryTime = g_frameTime + 50;
 
-	Creature* player = g_map.getLocalCreature();
 	if(player)
 	{
 		if(player->isPreWalking() && direction != DIRECTION_INVALID && player->getWalkDirection() == direction && player->getWalkStartTime() != m_resentWalkStartTime)
@@ -1667,6 +1688,9 @@ void Game::stopAutoWalk()
 		m_autoWalkDirections.clear();
 		m_walkRetryTime = 0; //manual override also cancels any pending walk-cancel retry
 		m_heightBlockStopPos.x = 0xFFFF; //manual override cancels any pending height-block message
+		//The server may still answer with a cancel for the steps it holds: see processWalkCancel()
+		m_stopWalkPending = true;
+		m_takeoverWalkStartTime = 0;
 		sendWalk(DIRECTION_INVALID);
 	}
 }
@@ -1933,10 +1957,20 @@ void Game::checkLocalCreatureMovement()
 	if(walkDir != DIRECTION_INVALID)
 	{
 		m_playerLastDir = SDL_static_cast(Uint8, walkDir);
+		m_takeoverWalkStartTime = 0;
 		if(prewalk)
 			player->preMove(pos, topos);
 		if(sendwalk)
+		{
+			// The first key step after a stopped map walk whose cancel hasn't come yet: the server
+			// will answer this request with that cancel (see processWalkCancel())
+			if(m_stopWalkPending && prewalk && player->isPreWalking())
+			{
+				m_stopWalkPending = false;
+				m_takeoverWalkStartTime = player->getWalkStartTime();
+			}
 			sendWalk(walkDir);
+		}
 	}
 }
 

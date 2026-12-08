@@ -366,6 +366,8 @@ class Game
 		bool m_movementDeferred = false;
 		bool m_startingAutoWalk = false; //startAutoWalk() is running checkLocalCreatureMovement()
 		Uint32 m_resentWalkStartTime = 0; //start time of the prewalk step already resent once (processWalkCancel())
+		bool m_stopWalkPending = false; //a map walk was stopped and the server's cancel for its leftover steps hasn't come yet
+		Uint32 m_takeoverWalkStartTime = 0; //start time of the first key step after that stop (processWalkCancel())
 
 		Sint32 m_playerTournamentFactor = 0;
 		Sint32 m_playerCharmPoints = 0;
