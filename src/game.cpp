@@ -1109,6 +1109,15 @@ void Game::sendAttack(Creature* creature)
 		ProtocolGame* game = GET_SAFE_PROTOCOLGAME;
 		if(game && game->canPerformAction())
 		{
+			// Attacking with Chase Opponent on means "go after it", and it is the newer command, so it
+			// ends a map walk that is still running (as in the original client). Left running, the walk
+			// was re-sent by the walk-cancel retry after the server dropped it for the attack, and that
+			// re-send switched chase off through the Auto Chase Off rule in startAutoWalk(), which is
+			// meant for a new map click. With Stand selected the walk goes on and the attack happens
+			// on the move.
+			if(m_attackId != 0 && g_engine.getChaseMode() == CHASEMODE_FOLLOW)
+				stopAutoWalk();
+
 			if(m_followId)
 				game->sendFollow(0, sequence);
 
@@ -1132,6 +1141,11 @@ void Game::sendFollow(Creature* creature)
 		ProtocolGame* game = GET_SAFE_PROTOCOLGAME;
 		if(game && game->canPerformAction())
 		{
+			// Same as an attack with chase on: following is the newer command, so it ends a running
+			// map walk. The re-sent walk used to cancel the follow straight away (startAutoWalk()).
+			if(m_followId != 0)
+				stopAutoWalk();
+
 			if(m_attackId)
 				game->sendAttack(0, sequence);
 
