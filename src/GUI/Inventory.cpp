@@ -101,8 +101,8 @@ void inventory_Events(Uint32 event, Sint32)
 		case INVENTORY_OFFENSIVE_EVENTID: {g_engine.setAttackMode(ATTACKMODE_ATTACK); g_game.sendAttackModes();} break;
 		case INVENTORY_BALANCED_EVENTID: {g_engine.setAttackMode(ATTACKMODE_BALANCED); g_game.sendAttackModes();} break;
 		case INVENTORY_DEFENSIVE_EVENTID: {g_engine.setAttackMode(ATTACKMODE_DEFENSE); g_game.sendAttackModes();} break;
-		case INVENTORY_STAND_EVENTID: {g_engine.setChaseMode(CHASEMODE_STAND); g_game.sendAttackModes();} break;
-		case INVENTORY_FOLLOW_EVENTID: {g_engine.setChaseMode(CHASEMODE_FOLLOW); g_game.sendAttackModes();} break;
+		case INVENTORY_STAND_EVENTID: {g_engine.setChaseMode(CHASEMODE_STAND); g_game.chaseOpponentChanged();} break;
+		case INVENTORY_FOLLOW_EVENTID: {g_engine.setChaseMode(CHASEMODE_FOLLOW); g_game.chaseOpponentChanged();} break;
 		case INVENTORY_PVP_EVENTID: {g_engine.setSecureMode((g_engine.getSecureMode() == SECUREMODE_SECURE ? SECUREMODE_UNSECURE : SECUREMODE_SECURE)); g_game.sendAttackModes();} break;
 		case INVENTORY_DOVE_EVENTID: {g_engine.setPvpMode(PVPMODE_DOVE); g_game.sendAttackModes();} break;
 		case INVENTORY_WHITEHAND_EVENTID: {g_engine.setPvpMode(PVPMODE_WHITE_HAND); g_game.sendAttackModes();} break;

@@ -145,6 +145,7 @@ class Game
 		void sendPing();
 		void sendPingBack();
 		void sendAttackModes();
+		void chaseOpponentChanged();
 		void sendAttack(Creature* creature);
 		void sendFollow(Creature* creature);
 		void sendCancelAttackAndFollow();
@@ -190,7 +191,7 @@ class Game
 		void sendAnswerModalDialog(Uint32 dialogId, Uint8 button, Uint8 choice);
 
 		void stopActions();
-		void startAutoWalk(const Position& toPosition);
+		void startAutoWalk(const Position& toPosition, bool clicked = true);
 		void stopAutoWalk();
 		void checkServerMovement(Direction dir);
 		void checkLocalCreatureMovement();
@@ -365,6 +366,7 @@ class Game
 		bool m_serverUpdate = false; //a server packet is being parsed (see checkLocalCreatureMovement())
 		bool m_movementDeferred = false;
 		bool m_startingAutoWalk = false; //startAutoWalk() is running checkLocalCreatureMovement()
+		bool m_autoWalkClicked = false; //the player clicked a destination and that walk hasn't started yet (startAutoWalk())
 		Uint32 m_resentWalkStartTime = 0; //start time of the prewalk step already resent once (processWalkCancel())
 		bool m_stopWalkPending = false; //a map walk was stopped and the server's cancel for its leftover steps hasn't come yet
 		Uint32 m_takeoverWalkStartTime = 0; //start time of the first key step after that stop (processWalkCancel())

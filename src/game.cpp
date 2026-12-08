@@ -60,6 +60,7 @@ void Game::reset()
 	m_serverUpdate = false;
 	m_movementDeferred = false;
 	m_startingAutoWalk = false;
+	m_autoWalkClicked = false;
 	m_stopWalkPending = false;
 	m_takeoverWalkStartTime = 0;
 	m_autoWalkDestination = Position(0xFFFF, 0xFFFF, 0xFF);
@@ -1095,6 +1096,32 @@ void Game::sendAttackModes()
 	}
 }
 
+void Game::chaseOpponentChanged()
+{
+	// Called when the player picks Stand or Chase Opponent (button or hotkey)
+	sendAttackModes();
+	if(g_engine.getChaseMode() != CHASEMODE_FOLLOW || m_attackId == 0 || m_autoWalkDestination.x == 0xFFFF)
+		return;
+
+	// Switching Chase Opponent on with a target while a map walk is running means "go after it", so
+	// the map walk ends, as it does for a new attack (see sendAttack()). On servers like TVP the
+	// chase only starts from the server's attack routine, which the map walk pushed aside and a
+	// stop alone doesn't bring back: asking for the same target again restarts it. Elsewhere the
+	// repeated attack request changes nothing.
+	stopAutoWalk();
+	if(g_engine.isIngame())
+	{
+		ProtocolGame* game = GET_SAFE_PROTOCOLGAME;
+		if(game && game->canPerformAction())
+		{
+			if(g_clientVersion < 963)
+				++m_sequence;
+
+			game->sendAttack(m_attackId, m_sequence);
+		}
+	}
+}
+
 void Game::sendAttack(Creature* creature)
 {
 	Uint32 sequence = m_sequence;
@@ -1583,16 +1610,21 @@ void Game::stopActions()
 	}
 }
 
-void Game::startAutoWalk(const Position& toPosition)
+void Game::startAutoWalk(const Position& toPosition, bool clicked)
 {
+	// clicked = the player clicked a destination (game window, minimap). The client's own calls,
+	// which re-send or continue a walk already under way, pass false: only a real click may cancel
+	// a follow or switch chase off below, or a walk re-sent after an interruption would undo a
+	// command the player gave after that click.
 	Position& pos = g_map.getCentralPosition();
 	m_autoWalkDestination = toPosition;
 	m_limitWalkDestination.x = 0xFFFF;
+	if(clicked)
+		m_autoWalkClicked = true;
 
 	// A map/screen click to walk cancels an active follow, matching the real client (same reasoning
-	// as the keyboard path in checkMovement()). Idempotent on the auto-walk retries since followId
-	// is already cleared after the first call.
-	if(getFollowID() != 0)
+	// as the keyboard path in checkMovement()).
+	if(clicked && getFollowID() != 0)
 	{
 		setFollowID(0);
 		sendCancelAttackAndFollow();
@@ -1601,6 +1633,10 @@ void Game::startAutoWalk(const Position& toPosition)
 	Creature* player = g_map.getLocalCreature();
 	if(!player || player->isPreWalking() || player->isWalking())
 		return;
+
+	// A click made in the middle of a step starts its walk from here when that step ends
+	bool clickedWalk = m_autoWalkClicked;
+	m_autoWalkClicked = false;
 
 	if(player->getSpeed() == 0)
 	{
@@ -1652,7 +1688,7 @@ void Game::startAutoWalk(const Position& toPosition)
 		}
 	}
 
-	if(getAttackID() != 0 && g_engine.getChaseMode() == CHASEMODE_FOLLOW && g_engine.hasAutoChaseOff())
+	if(clickedWalk && getAttackID() != 0 && g_engine.getChaseMode() == CHASEMODE_FOLLOW && g_engine.hasAutoChaseOff())
 	{
 		g_engine.setChaseMode(CHASEMODE_STAND);
 		sendAttackModes();
@@ -1702,6 +1738,7 @@ void Game::stopAutoWalk()
 		m_autoWalkDirections.clear();
 		m_walkRetryTime = 0; //manual override also cancels any pending walk-cancel retry
 		m_heightBlockStopPos.x = 0xFFFF; //manual override cancels any pending height-block message
+		m_autoWalkClicked = false;
 		//The server may still answer with a cancel for the steps it holds: see processWalkCancel()
 		m_stopWalkPending = true;
 		m_takeoverWalkStartTime = 0;
@@ -1729,7 +1766,7 @@ void Game::update()
 
 		m_walkRetryTime = 0;
 		if(m_autoWalkDestination.x != 0xFFFF)
-			startAutoWalk(m_autoWalkDestination);
+			startAutoWalk(m_autoWalkDestination, false);
 	}
 
 	// Deferred "Sorry, not possible." for a height-blocked click target (see startAutoWalk):
@@ -1809,7 +1846,7 @@ void Game::checkLocalCreatureMovement()
 			m_autoWalkDirections.clear();
 		}
 		else
-			startAutoWalk(m_autoWalkDestination);
+			startAutoWalk(m_autoWalkDestination, false);
 		return;
 	}
 

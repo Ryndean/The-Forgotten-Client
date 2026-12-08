@@ -1783,7 +1783,7 @@ void Engine::onKeyDown(SDL_Event& event)
 					if(event.key.repeat == 0)
 					{
 						setChaseMode((getChaseMode() == CHASEMODE_STAND ? CHASEMODE_FOLLOW : CHASEMODE_STAND));
-						g_game.sendAttackModes();
+						g_game.chaseOpponentChanged();
 					}
 				}
 				break;
