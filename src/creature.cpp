@@ -746,7 +746,36 @@ void Creature::renderOnBattle(Sint32 posX, Sint32 posY, bool renderManaBar)
 
 	posX += 22;
 	posY += 4;
-	g_engine.drawFont(CLIENT_FONT_NONOUTLINED, posX, posY, m_name, red, green, blue, CLIENT_FONT_ALIGN_LEFT);
+
+	// The party shield and the skull go in front of the name, the shield first, as in the original
+	// client. The health bar below stays where it is.
+	Sint32 nameX = posX;
+	Sint32 iconX = posX - 1;
+	if(m_shield != SHIELD_NONE)
+	{
+		if(m_shield == SHIELD_BLUE_NOSHAREDEXP_BLINK || m_shield == SHIELD_YELLOW_NOSHAREDEXP_BLINK)
+		{
+			if(g_frameTime - m_shieldTime >= CREATURE_SHIELD_BLINK_TICKS)
+			{
+				m_shieldTime = g_frameTime;
+				m_showShield = !m_showShield;
+			}
+			if(m_showShield)
+				renderer->drawPicture(GUI_UI_IMAGE, m_shieldX, m_shieldY, iconX, posY, GUI_UI_ICON_SHIELD_BLUE_W, GUI_UI_ICON_SHIELD_BLUE_H);
+		}
+		else
+			renderer->drawPicture(GUI_UI_IMAGE, m_shieldX, m_shieldY, iconX, posY, GUI_UI_ICON_SHIELD_BLUE_W, GUI_UI_ICON_SHIELD_BLUE_H);
+
+		iconX += 13;
+		nameX = iconX;
+	}
+	if(m_skull != SKULL_NONE)
+	{
+		renderer->drawPicture(GUI_UI_IMAGE, m_skullX, m_skullY, iconX, posY, GUI_UI_ICON_YELLOWSKULL_W, GUI_UI_ICON_YELLOWSKULL_H);
+		iconX += 13;
+		nameX = iconX;
+	}
+	g_engine.drawFont(CLIENT_FONT_NONOUTLINED, nameX, posY, m_name, red, green, blue, CLIENT_FONT_ALIGN_LEFT);
 	if(m_showStatus)
 	{
 		renderer->drawRectangle(posX - 1, posY + 14, 132, 5, 1, 0, 0, 0, 255);
@@ -769,29 +798,6 @@ void Creature::renderOnBattle(Sint32 posX, Sint32 posY, bool renderManaBar)
 	}
 
 	posX += 133;
-	if(m_skull != SKULL_NONE)
-	{
-		posX -= 13;
-		renderer->drawPicture(GUI_UI_IMAGE, m_skullX, m_skullY, posX, posY, GUI_UI_ICON_YELLOWSKULL_W, GUI_UI_ICON_YELLOWSKULL_H);
-	}
-
-	if(m_shield != SHIELD_NONE)
-	{
-		posX -= 13;
-		if(m_shield == SHIELD_BLUE_NOSHAREDEXP_BLINK || m_shield == SHIELD_YELLOW_NOSHAREDEXP_BLINK)
-		{
-			if(g_frameTime - m_shieldTime >= CREATURE_SHIELD_BLINK_TICKS)
-			{
-				m_shieldTime = g_frameTime;
-				m_showShield = !m_showShield;
-			}
-			if(m_showShield)
-				renderer->drawPicture(GUI_UI_IMAGE, m_shieldX, m_shieldY, posX, posY, GUI_UI_ICON_SHIELD_BLUE_W, GUI_UI_ICON_SHIELD_BLUE_H);
-		}
-		else
-			renderer->drawPicture(GUI_UI_IMAGE, m_shieldX, m_shieldY, posX, posY, GUI_UI_ICON_SHIELD_BLUE_W, GUI_UI_ICON_SHIELD_BLUE_H);
-	}
-
 	if(m_emblem != GUILDEMBLEM_NONE)
 	{
 		posX -= 13;
