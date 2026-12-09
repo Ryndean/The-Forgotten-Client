@@ -40,6 +40,31 @@ class GUI_MinimapTime : public GUI_Element
 		void render();
 };
 
+// The compass beside the minimap. It is split along its diagonals into four big areas: a click
+// moves the minimap north, east, south or west, whichever side of the centre it is nearest to.
+class GUI_MinimapRose : public GUI_Element
+{
+	public:
+		GUI_MinimapRose(iRect boxRect, Uint32 internalID = 0);
+
+		// non-copyable
+		GUI_MinimapRose(const GUI_MinimapRose&) = delete;
+		GUI_MinimapRose& operator=(const GUI_MinimapRose&) = delete;
+
+		// non-moveable
+		GUI_MinimapRose(GUI_MinimapRose&&) = delete;
+		GUI_MinimapRose& operator=(GUI_MinimapRose&&) = delete;
+
+		void onMouseMove(Sint32 x, Sint32 y, bool isInsideParent);
+		void onLMouseDown(Sint32 x, Sint32 y);
+		void onLMouseUp(Sint32 x, Sint32 y);
+		void render();
+
+	protected:
+		Uint32 m_pressedEvent = 0;
+		Uint8 m_pressed = 0;
+};
+
 class GUI_MinimapFlag : public GUI_Element
 {
 	public:

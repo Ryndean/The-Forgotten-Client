@@ -44,10 +44,6 @@
 #define MINIMAP_SCROLLSOUTH_EVENTID 1005
 #define MINIMAP_SCROLLEAST_EVENTID 1006
 #define MINIMAP_SCROLLWEST_EVENTID 1007
-#define MINIMAP_SCROLLNORTHWEST_EVENTID 1008
-#define MINIMAP_SCROLLNORTHEAST_EVENTID 1009
-#define MINIMAP_SCROLLSOUTHWEST_EVENTID 1010
-#define MINIMAP_SCROLLSOUTHEAST_EVENTID 1011
 #define MINIMAP_CENTER_EVENTID 1012
 #define MINIMAP_EDITMARK_EVENTID 2000
 #define MINIMAP_DELETEMARK_EVENTID 2001
@@ -90,10 +86,6 @@ void minimap_Events(Uint32 event, Sint32)
 		case MINIMAP_SCROLLSOUTH_EVENTID: g_game.minimapScrollSouth(); break;
 		case MINIMAP_SCROLLEAST_EVENTID: g_game.minimapScrollEast(); break;
 		case MINIMAP_SCROLLWEST_EVENTID: g_game.minimapScrollWest(); break;
-		case MINIMAP_SCROLLNORTHWEST_EVENTID: g_game.minimapScrollNorthWest(); break;
-		case MINIMAP_SCROLLNORTHEAST_EVENTID: g_game.minimapScrollNorthEast(); break;
-		case MINIMAP_SCROLLSOUTHWEST_EVENTID: g_game.minimapScrollSouthWest(); break;
-		case MINIMAP_SCROLLSOUTHEAST_EVENTID: g_game.minimapScrollSouthEast(); break;
 		case MINIMAP_CENTER_EVENTID: g_game.minimapCenter(); break;
 
 		case MINIMAP_EDITMARK_EVENTID: UTIL_createEditMark(); break;
@@ -203,45 +195,14 @@ void UTIL_createMinimapPanel()
 	pPanel->addChild(newMinimap);
 	GUI_MinimapTime* newMinimapTime = new GUI_MinimapTime(iRect(130, 10, 31, GUI_UI_ICON_MAP_TIME_H));
 	pPanel->addChild(newMinimapTime);
-	GUI_StaticImage* newImage = new GUI_StaticImage(iRect(124, 4, GUI_UI_ICON_MAP_ROSE_W, GUI_UI_ICON_MAP_ROSE_H), GUI_UI_IMAGE, GUI_UI_ICON_MAP_ROSE_X, GUI_UI_ICON_MAP_ROSE_Y);
-	pPanel->addChild(newImage);
+	GUI_MinimapRose* newRose = new GUI_MinimapRose(iRect(124, 4, GUI_UI_ICON_MAP_ROSE_W, GUI_UI_ICON_MAP_ROSE_H));
+	newRose->startEvents();
+	pPanel->addChild(newRose);
 	GUI_Button* newButton = new GUI_Button(iRect(124, 92, GUI_UI_BUTTON_43PX_GRAY_UP_W, GUI_UI_BUTTON_43PX_GRAY_UP_H), "Centre");
 	newButton->setButtonEventCallback(&minimap_Events, MINIMAP_CENTER_EVENTID);
 	newButton->startEvents();
 	pPanel->addChild(newButton);
-	GUI_Icon* newIcon = new GUI_Icon(iRect(139, 4, GUI_UI_ICON_MAP_ROSEN_UP_W, GUI_UI_ICON_MAP_ROSEN_UP_H), GUI_UI_IMAGE, GUI_UI_ICON_MAP_ROSEN_UP_X, GUI_UI_ICON_MAP_ROSEN_UP_Y, GUI_UI_ICON_MAP_ROSEN_DOWN_X, GUI_UI_ICON_MAP_ROSEN_DOWN_Y);
-	newIcon->setButtonEventCallback(&minimap_Events, MINIMAP_SCROLLNORTH_EVENTID);
-	newIcon->startEvents();
-	pPanel->addChild(newIcon);
-	newIcon = new GUI_Icon(iRect(139, 40, GUI_UI_ICON_MAP_ROSES_UP_W, GUI_UI_ICON_MAP_ROSES_UP_H), GUI_UI_IMAGE, GUI_UI_ICON_MAP_ROSES_UP_X, GUI_UI_ICON_MAP_ROSES_UP_Y, GUI_UI_ICON_MAP_ROSES_DOWN_X, GUI_UI_ICON_MAP_ROSES_DOWN_Y);
-	newIcon->setButtonEventCallback(&minimap_Events, MINIMAP_SCROLLSOUTH_EVENTID);
-	newIcon->startEvents();
-	pPanel->addChild(newIcon);
-	newIcon = new GUI_Icon(iRect(124, 19, GUI_UI_ICON_MAP_ROSEW_UP_W, GUI_UI_ICON_MAP_ROSEW_UP_H), GUI_UI_IMAGE, GUI_UI_ICON_MAP_ROSEW_UP_X, GUI_UI_ICON_MAP_ROSEW_UP_Y, GUI_UI_ICON_MAP_ROSEW_DOWN_X, GUI_UI_ICON_MAP_ROSEW_DOWN_Y);
-	newIcon->setButtonEventCallback(&minimap_Events, MINIMAP_SCROLLWEST_EVENTID);
-	newIcon->startEvents();
-	pPanel->addChild(newIcon);
-	newIcon = new GUI_Icon(iRect(160, 19, GUI_UI_ICON_MAP_ROSEE_UP_W, GUI_UI_ICON_MAP_ROSEE_UP_H), GUI_UI_IMAGE, GUI_UI_ICON_MAP_ROSEE_UP_X, GUI_UI_ICON_MAP_ROSEE_UP_Y, GUI_UI_ICON_MAP_ROSEE_DOWN_X, GUI_UI_ICON_MAP_ROSEE_DOWN_Y);
-	newIcon->setButtonEventCallback(&minimap_Events, MINIMAP_SCROLLEAST_EVENTID);
-	newIcon->startEvents();
-	pPanel->addChild(newIcon);
-	newIcon = new GUI_Icon(iRect(126, 6, GUI_UI_ICON_MAP_ROSENW_UP_W, GUI_UI_ICON_MAP_ROSENW_UP_H), GUI_UI_IMAGE, GUI_UI_ICON_MAP_ROSENW_UP_X, GUI_UI_ICON_MAP_ROSENW_UP_Y, GUI_UI_ICON_MAP_ROSENW_DOWN_X, GUI_UI_ICON_MAP_ROSENW_DOWN_Y);
-	newIcon->setButtonEventCallback(&minimap_Events, MINIMAP_SCROLLNORTHWEST_EVENTID);
-	newIcon->startEvents();
-	pPanel->addChild(newIcon);
-	newIcon = new GUI_Icon(iRect(153, 6, GUI_UI_ICON_MAP_ROSENE_UP_W, GUI_UI_ICON_MAP_ROSENE_UP_H), GUI_UI_IMAGE, GUI_UI_ICON_MAP_ROSENE_UP_X, GUI_UI_ICON_MAP_ROSENE_UP_Y, GUI_UI_ICON_MAP_ROSENE_DOWN_X, GUI_UI_ICON_MAP_ROSENE_DOWN_Y);
-	newIcon->setButtonEventCallback(&minimap_Events, MINIMAP_SCROLLNORTHEAST_EVENTID);
-	newIcon->startEvents();
-	pPanel->addChild(newIcon);
-	newIcon = new GUI_Icon(iRect(126, 33, GUI_UI_ICON_MAP_ROSESW_UP_W, GUI_UI_ICON_MAP_ROSESW_UP_H), GUI_UI_IMAGE, GUI_UI_ICON_MAP_ROSESW_UP_X, GUI_UI_ICON_MAP_ROSESW_UP_Y, GUI_UI_ICON_MAP_ROSESW_DOWN_X, GUI_UI_ICON_MAP_ROSESW_DOWN_Y);
-	newIcon->setButtonEventCallback(&minimap_Events, MINIMAP_SCROLLSOUTHWEST_EVENTID);
-	newIcon->startEvents();
-	pPanel->addChild(newIcon);
-	newIcon = new GUI_Icon(iRect(153, 33, GUI_UI_ICON_MAP_ROSESE_UP_W, GUI_UI_ICON_MAP_ROSESE_UP_H), GUI_UI_IMAGE, GUI_UI_ICON_MAP_ROSESE_UP_X, GUI_UI_ICON_MAP_ROSESE_UP_Y, GUI_UI_ICON_MAP_ROSESE_DOWN_X, GUI_UI_ICON_MAP_ROSESE_DOWN_Y);
-	newIcon->setButtonEventCallback(&minimap_Events, MINIMAP_SCROLLSOUTHEAST_EVENTID);
-	newIcon->startEvents();
-	pPanel->addChild(newIcon);
-	newIcon = new GUI_Icon(iRect(124, 71, GUI_UI_ICON_MAP_ZOOMIN_UP_W, GUI_UI_ICON_MAP_ZOOMIN_UP_H), GUI_UI_IMAGE, GUI_UI_ICON_MAP_ZOOMIN_UP_X, GUI_UI_ICON_MAP_ZOOMIN_UP_Y, GUI_UI_ICON_MAP_ZOOMIN_DOWN_X, GUI_UI_ICON_MAP_ZOOMIN_DOWN_Y);
+	GUI_Icon* newIcon = new GUI_Icon(iRect(124, 71, GUI_UI_ICON_MAP_ZOOMIN_UP_W, GUI_UI_ICON_MAP_ZOOMIN_UP_H), GUI_UI_IMAGE, GUI_UI_ICON_MAP_ZOOMIN_UP_X, GUI_UI_ICON_MAP_ZOOMIN_UP_Y, GUI_UI_ICON_MAP_ZOOMIN_DOWN_X, GUI_UI_ICON_MAP_ZOOMIN_DOWN_Y);
 	newIcon->setButtonEventCallback(&minimap_Events, MINIMAP_ZOOMIN_EVENTID);
 	newIcon->startEvents();
 	pPanel->addChild(newIcon);
@@ -291,6 +252,59 @@ void GUI_MinimapTime::render()
 		time += 86;
 		renderer->drawPicture(GUI_UI_IMAGE, GUI_UI_ICON_MAP_TIME_X + time, GUI_UI_ICON_MAP_TIME_Y, m_tRect.x1, m_tRect.y1, m_tRect.x2, m_tRect.y2);
 	}
+}
+
+GUI_MinimapRose::GUI_MinimapRose(iRect boxRect, Uint32 internalID)
+{
+	setRect(boxRect);
+	m_internalID = internalID;
+}
+
+void GUI_MinimapRose::onMouseMove(Sint32 x, Sint32 y, bool isInsideParent)
+{
+	if(m_pressed > 0)
+	{
+		// Moving off the compass while the button is held cancels the click, as on GUI_Icon
+		bool inside = (isInsideParent && m_tRect.isPointInside(x, y));
+		if(m_pressed == 1 && !inside)
+			m_pressed = 2;
+		else if(m_pressed == 2 && inside)
+			m_pressed = 1;
+	}
+}
+
+void GUI_MinimapRose::onLMouseDown(Sint32 x, Sint32 y)
+{
+	Sint32 dx = x - (m_tRect.x1 + m_tRect.x2 / 2);
+	Sint32 dy = y - (m_tRect.y1 + m_tRect.y2 / 2);
+	if(dx == 0 && dy == 0)
+		return;
+
+	if(SDL_abs(dy) >= SDL_abs(dx))
+		m_pressedEvent = (dy < 0 ? MINIMAP_SCROLLNORTH_EVENTID : MINIMAP_SCROLLSOUTH_EVENTID);
+	else
+		m_pressedEvent = (dx < 0 ? MINIMAP_SCROLLWEST_EVENTID : MINIMAP_SCROLLEAST_EVENTID);
+	m_pressed = 1;
+}
+
+void GUI_MinimapRose::onLMouseUp(Sint32, Sint32)
+{
+	Uint8 pressed = m_pressed;
+	if(pressed > 0)
+	{
+		m_pressed = 0;
+		if(pressed == 1)
+			UTIL_SafeEventHandler(&minimap_Events, m_pressedEvent, 1);
+	}
+}
+
+void GUI_MinimapRose::render()
+{
+	// No pressed look: the interface image of these versions has none for the compass. The
+	// pressed images the old arrow buttons used lay outside it, which drew a flickering
+	// rectangle while one was held down.
+	auto& renderer = g_engine.getRender();
+	renderer->drawPicture(GUI_UI_IMAGE, GUI_UI_ICON_MAP_ROSE_X, GUI_UI_ICON_MAP_ROSE_Y, m_tRect.x1, m_tRect.y1, m_tRect.x2, m_tRect.y2);
 }
 
 GUI_MinimapFlag::GUI_MinimapFlag(iRect boxRect, Uint8 type, Uint32 internalID) : m_type(type)

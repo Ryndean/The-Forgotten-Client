@@ -2132,30 +2132,6 @@ void Game::minimapScrollWest()
 	g_automap.setPosition(Position(pos.x - 5, pos.y, pos.z));
 }
 
-void Game::minimapScrollNorthWest()
-{
-	Position& pos = g_automap.getPosition();
-	g_automap.setPosition(Position(pos.x - 5, pos.y - 5, pos.z));
-}
-
-void Game::minimapScrollNorthEast()
-{
-	Position& pos = g_automap.getPosition();
-	g_automap.setPosition(Position(pos.x + 5, pos.y - 5, pos.z));
-}
-
-void Game::minimapScrollSouthWest()
-{
-	Position& pos = g_automap.getPosition();
-	g_automap.setPosition(Position(pos.x - 5, pos.y + 5, pos.z));
-}
-
-void Game::minimapScrollSouthEast()
-{
-	Position& pos = g_automap.getPosition();
-	g_automap.setPosition(Position(pos.x + 5, pos.y + 5, pos.z));
-}
-
 void Game::minimapZoomIn()
 {
 	g_automap.zoomIn();

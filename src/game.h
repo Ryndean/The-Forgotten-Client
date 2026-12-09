@@ -217,10 +217,6 @@ class Game
 		void minimapScrollNorth();
 		void minimapScrollSouth();
 		void minimapScrollWest();
-		void minimapScrollNorthWest();
-		void minimapScrollNorthEast();
-		void minimapScrollSouthWest();
-		void minimapScrollSouthEast();
 		void minimapZoomIn();
 		void minimapZoomOut();
 		void minimapSetZoom(Sint32 zoom);
