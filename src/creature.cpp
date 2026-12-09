@@ -661,7 +661,8 @@ void Creature::renderOnBattle(Sint32 posX, Sint32 posY, bool renderManaBar)
 			else
 				animation = 0;
 		}
-		g_engine.drawOutfit(m_thingType, posX, posY, 20, DIRECTION_SOUTH, 0, 0, animation, m_outfit);
+		// 18 pixels and placed as measured on the original 7.72 client's battle list (it was 20)
+		g_engine.drawOutfit(m_thingType, posX, posY + 3, 18, DIRECTION_SOUTH, 0, 0, animation, m_outfit);
 	}
 
 	Uint8 red, green, blue;
@@ -678,8 +679,9 @@ void Creature::renderOnBattle(Sint32 posX, Sint32 posY, bool renderManaBar)
 		blue = 128;
 	}
 
-	Sint32 squareX = posX;
-	Sint32 squareY = posY;
+	// The square goes just outside the 18x18 picture.
+	Sint32 squareX = posX - 1;
+	Sint32 squareY = posY + 2;
 	Sint32 squareW = 20;
 	Sint32 squareH = 20;
 	if(g_game.getAttackID() == m_id)
@@ -776,24 +778,25 @@ void Creature::renderOnBattle(Sint32 posX, Sint32 posY, bool renderManaBar)
 		nameX = iconX;
 	}
 	g_engine.drawFont(CLIENT_FONT_NONOUTLINED, nameX, posY, m_name, red, green, blue, CLIENT_FONT_ALIGN_LEFT);
+	// Bars 120 pixels long and 12 below the name's top, as measured on the original 7.72 client.
 	if(m_showStatus)
 	{
-		renderer->drawRectangle(posX - 1, posY + 14, 132, 5, 1, 0, 0, 0, 255);
-		renderer->fillRectangle(posX, posY + 15, SDL_static_cast(Sint32, m_health) * 130 / 100, 3, m_red, m_green, m_blue, 255);
+		renderer->drawRectangle(posX - 1, posY + 12, 122, 5, 1, 0, 0, 0, 255);
+		renderer->fillRectangle(posX, posY + 13, SDL_static_cast(Sint32, m_health) * 120 / 100, 3, m_red, m_green, m_blue, 255);
 		if(renderManaBar)
 		{
-			renderer->drawRectangle(posX - 1, posY + 20, 132, 5, 1, 0, 0, 0, 255);
-			renderer->fillRectangle(posX, posY + 21, SDL_static_cast(Sint32, m_manaPercent) * 130 / 100, 3, 0, 0, 255, 255);
+			renderer->drawRectangle(posX - 1, posY + 18, 122, 5, 1, 0, 0, 0, 255);
+			renderer->fillRectangle(posX, posY + 19, SDL_static_cast(Sint32, m_manaPercent) * 120 / 100, 3, 0, 0, 255, 255);
 		}
 	}
 	else
 	{
-		renderer->drawRectangle(posX - 1, posY + 14, 132, 5, 1, 0, 0, 0, 255);
-		renderer->fillRectangle(posX, posY + 15, 130, 3, 112, 112, 112, 255);
+		renderer->drawRectangle(posX - 1, posY + 12, 122, 5, 1, 0, 0, 0, 255);
+		renderer->fillRectangle(posX, posY + 13, 120, 3, 112, 112, 112, 255);
 		if(renderManaBar)
 		{
-			renderer->drawRectangle(posX - 1, posY + 20, 132, 5, 1, 0, 0, 0, 255);
-			renderer->fillRectangle(posX, posY + 21, 130, 3, 112, 112, 112, 255);
+			renderer->drawRectangle(posX - 1, posY + 18, 122, 5, 1, 0, 0, 0, 255);
+			renderer->fillRectangle(posX, posY + 19, 120, 3, 112, 112, 112, 255);
 		}
 	}
 
