@@ -832,7 +832,7 @@ SDL_Surface* SurfaceSoftware::loadSpriteMask(Uint64 tempPos, Uint32 spriteId, Ui
 
 void SurfaceSoftware::drawSprite(Uint32 spriteId, Sint32 x, Sint32 y)
 {
-	if(spriteId > g_spriteCounts)
+	if((spriteId & SPRITE_ID_MASK) > g_spriteCounts)
 		return;
 
 	#if SIZEOF_VOIDP == 4
@@ -869,7 +869,7 @@ void SurfaceSoftware::drawSprite(Uint32 spriteId, Sint32 x, Sint32 y)
 
 void SurfaceSoftware::drawSprite(Uint32 spriteId, Sint32 x, Sint32 y, Sint32 w, Sint32 h, Sint32 sx, Sint32 sy, Sint32 sw, Sint32 sh)
 {
-	if(spriteId > g_spriteCounts)
+	if((spriteId & SPRITE_ID_MASK) > g_spriteCounts)
 		return;
 
 	#if SIZEOF_VOIDP == 4
@@ -906,7 +906,7 @@ void SurfaceSoftware::drawSprite(Uint32 spriteId, Sint32 x, Sint32 y, Sint32 w, 
 
 void SurfaceSoftware::drawSpriteMask(Uint32 spriteId, Uint32 maskSpriteId, Sint32 x, Sint32 y, Uint32 outfitColor)
 {
-	if(spriteId > g_spriteCounts || maskSpriteId > g_spriteCounts)
+	if((spriteId & SPRITE_ID_MASK) > g_spriteCounts || (maskSpriteId & SPRITE_ID_MASK) > g_spriteCounts)
 		return;
 
 	#if SIZEOF_VOIDP == 4
@@ -943,7 +943,7 @@ void SurfaceSoftware::drawSpriteMask(Uint32 spriteId, Uint32 maskSpriteId, Sint3
 
 void SurfaceSoftware::drawSpriteMask(Uint32 spriteId, Uint32 maskSpriteId, Sint32 x, Sint32 y, Sint32 w, Sint32 h, Sint32 sx, Sint32 sy, Sint32 sw, Sint32 sh, Uint32 outfitColor)
 {
-	if(spriteId > g_spriteCounts || maskSpriteId > g_spriteCounts)
+	if((spriteId & SPRITE_ID_MASK) > g_spriteCounts || (maskSpriteId & SPRITE_ID_MASK) > g_spriteCounts)
 		return;
 
 	#if SIZEOF_VOIDP == 4

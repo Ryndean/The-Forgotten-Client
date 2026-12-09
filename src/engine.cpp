@@ -3784,110 +3784,64 @@ void Engine::drawOutfit(ThingType* thing, Sint32 x, Sint32 y, Sint32 scaled, Uin
 	Uint8 fx = thing->m_frameGroup[ThingFrameGroup_Idle].m_width;
 	Uint8 fy = thing->m_frameGroup[ThingFrameGroup_Idle].m_height;
 	Uint8 fl = thing->m_frameGroup[ThingFrameGroup_Idle].m_layers;
-	if(fx == 1 && fy == 1)
-	{
-		if(fl > 1)
-		{
-			Uint32 sprite = thing->getSprite(ThingFrameGroup_Idle, 0, 0, 0, xPattern, yPattern, zPattern, animation);
-			Uint32 spriteMask = thing->getSprite(ThingFrameGroup_Idle, 0, 0, 1, xPattern, yPattern, zPattern, animation);
-			if(sprite != 0)
-			{
-				if(spriteMask != 0)
-					m_surface->drawSpriteMask(sprite, spriteMask, x, y, scaled, scaled, 0, 0, 32, 32, outfitColor);
-				else
-					m_surface->drawSprite(sprite, x, y, scaled, scaled, 0, 0, 32, 32);
-			}
-		}
-		else
-		{
-			Uint32 sprite = thing->getSprite(ThingFrameGroup_Idle, 0, 0, 0, xPattern, yPattern, zPattern, animation);
-			if(sprite != 0)
-				m_surface->drawSprite(sprite, x, y, scaled, scaled, 0, 0, 32, 32);
-		}
-	}
-	else
+	Sint32 scale = scaled;//on-screen size of one 32x32 sprite
+	if(fx != 1 || fy != 1)
 	{
 		Uint8 frs = thing->m_frameGroup[ThingFrameGroup_Idle].m_realSize;
 		Uint8 fmax = SDL_static_cast(Uint8, (SDL_static_cast(Uint32, frs) + 31) / 32);
 		fx = (fx > fmax ? fmax : fx);
 		fy = (fy > fmax ? fmax : fy);
-		Sint32 scale = SDL_static_cast(Sint32, scaled / (frs * 0.03125f));
-		if(fl > 1)
+		scale = SDL_static_cast(Sint32, scaled / (frs * 0.03125f));
+	}
+
+	// A smaller outfit (the battle list) is drawn from sprites shrunk by Engine::LoadSprite, which
+	// averages the pixels, at their own size. Letting the renderer scale the 32x32 sprite picks every
+	// n-th pixel instead, which scatters dark outline pixels over the picture.
+	Uint32 shrink = 0;
+	Sint32 spriteSize = 32;
+	if(scale > 0 && scale < 32 && g_spriteCounts <= SPRITE_ID_MASK)
+	{
+		shrink = (SDL_static_cast(Uint32, scale) << SPRITE_SHRINK_SHIFT);
+		spriteSize = scale;
+	}
+
+	Sint32 posYc = y + scaled - scale;
+	for(Uint8 cy = 0; cy < fy; ++cy)
+	{
+		Sint32 posXc = x + scaled - scale;
+		for(Uint8 cx = 0; cx < fx; ++cx)
 		{
-			Sint32 posYc = y + scaled - scale;
-			for(Uint8 cy = 0; cy < fy; ++cy)
+			Uint32 sprite = thing->getSprite(ThingFrameGroup_Idle, cx, cy, 0, xPattern, yPattern, zPattern, animation);
+			if(sprite != 0)
 			{
-				Sint32 posXc = x + scaled - scale;
-				for(Uint8 cx = 0; cx < fx; ++cx)
+				Sint32 dx = posXc, dy = posYc, dw = scale, dh = scale;
+				Sint32 sx = 0, sy = 0, sw = spriteSize, sh = spriteSize;
+				if(dx < x)
 				{
-					Uint32 sprite = thing->getSprite(ThingFrameGroup_Idle, cx, cy, 0, xPattern, yPattern, zPattern, animation);
-					Uint32 spriteMask = thing->getSprite(ThingFrameGroup_Idle, cx, cy, 1, xPattern, yPattern, zPattern, animation);
-					if(sprite != 0)
-					{
-						Sint32 dx = posXc, dy = posYc, dw = scale, dh = scale;
-						Sint32 sx = 0, sy = 0, sw = 32, sh = 32;
-						if(dx < x)
-						{
-							Sint32 diff = x - dx;
-							dx += diff;
-							dw -= diff;
-							sx = SDL_static_cast(Sint32, SDL_static_cast(float, diff) / SDL_static_cast(float, scale) * 32.f);
-							sw -= sx;
-						}
-						if(dy < y)
-						{
-							Sint32 diff = y - dy;
-							dy += diff;
-							dh -= diff;
-							sy = SDL_static_cast(Sint32, SDL_static_cast(float, diff) / SDL_static_cast(float, scale) * 32.f);
-							sh -= sy;
-						}
-						if(spriteMask != 0)
-							m_surface->drawSpriteMask(sprite, spriteMask, dx, dy, dw, dh, sx, sy, sw, sh, outfitColor);
-						else
-							m_surface->drawSprite(sprite, dx, dy, dw, dh, sx, sy, sw, sh);
-					}
-					posXc -= scale;
+					Sint32 diff = x - dx;
+					dx += diff;
+					dw -= diff;
+					sx = (shrink ? diff : SDL_static_cast(Sint32, SDL_static_cast(float, diff) / SDL_static_cast(float, scale) * 32.f));
+					sw -= sx;
 				}
-				posYc -= scale;
-			}
-		}
-		else
-		{
-			Sint32 posYc = y + scaled - scale;
-			for(Uint8 cy = 0; cy < fy; ++cy)
-			{
-				Sint32 posXc = x + scaled - scale;
-				for(Uint8 cx = 0; cx < fx; ++cx)
+				if(dy < y)
 				{
-					Uint32 sprite = thing->getSprite(ThingFrameGroup_Idle, cx, cy, 0, xPattern, yPattern, zPattern, animation);
-					if(sprite != 0)
-					{
-						Sint32 dx = posXc, dy = posYc, dw = scale, dh = scale;
-						Sint32 sx = 0, sy = 0, sw = 32, sh = 32;
-						if(dx < x)
-						{
-							Sint32 diff = x - dx;
-							dx += diff;
-							dw -= diff;
-							sx = SDL_static_cast(Sint32, SDL_static_cast(float, diff) / SDL_static_cast(float, scale) * 32.f);
-							sw -= sx;
-						}
-						if(dy < y)
-						{
-							Sint32 diff = y - dy;
-							dy += diff;
-							dh -= diff;
-							sy = SDL_static_cast(Sint32, SDL_static_cast(float, diff) / SDL_static_cast(float, scale) * 32.f);
-							sh -= sy;
-						}
-						m_surface->drawSprite(sprite, dx, dy, dw, dh, sx, sy, sw, sh);
-					}
-					posXc -= scale;
+					Sint32 diff = y - dy;
+					dy += diff;
+					dh -= diff;
+					sy = (shrink ? diff : SDL_static_cast(Sint32, SDL_static_cast(float, diff) / SDL_static_cast(float, scale) * 32.f));
+					sh -= sy;
 				}
-				posYc -= scale;
+
+				Uint32 spriteMask = (fl > 1 ? thing->getSprite(ThingFrameGroup_Idle, cx, cy, 1, xPattern, yPattern, zPattern, animation) : 0);
+				if(spriteMask != 0)
+					m_surface->drawSpriteMask(sprite | shrink, spriteMask | shrink, dx, dy, dw, dh, sx, sy, sw, sh, outfitColor);
+				else
+					m_surface->drawSprite(sprite | shrink, dx, dy, dw, dh, sx, sy, sw, sh);
 			}
+			posXc -= scale;
 		}
+		posYc -= scale;
 	}
 }
 
@@ -3997,18 +3951,87 @@ void Engine::drawDistanceEffect(ThingType* thing, Sint32 x, Sint32 y, Sint32 sca
 	}
 }
 
+// Shrinks a 32x32 sprite to size x size pixels in its top-left corner; the rest becomes see-through.
+// Every new pixel is the average of the old pixels it covers, each counted by how much of it lies
+// under the new pixel and by its alpha, so the see-through pixels around the figure don't darken
+// its edges. Works the same for RGBA and BGRA, as alpha is the 4th byte in both.
+static void shrinkSprite(unsigned char* pixels, Uint32 size)
+{
+	if(size == 0 || size >= 32)
+		return;
+
+	unsigned char result[32 * 32 * 4];
+	SDL_memset(result, 0, sizeof(result));
+
+	const float step = 32.0f / SDL_static_cast(float, size);
+	const float area = step * step;
+	for(Uint32 y = 0; y < size; ++y)
+	{
+		const float top = SDL_static_cast(float, y) * step;
+		const float bottom = top + step;
+		for(Uint32 x = 0; x < size; ++x)
+		{
+			const float left = SDL_static_cast(float, x) * step;
+			const float right = left + step;
+			float c0 = 0.0f, c1 = 0.0f, c2 = 0.0f, weight = 0.0f;
+			for(Sint32 sy = SDL_static_cast(Sint32, top); sy < 32 && SDL_static_cast(float, sy) < bottom; ++sy)
+			{
+				const float coverY = SDL_min(bottom, SDL_static_cast(float, sy + 1)) - SDL_max(top, SDL_static_cast(float, sy));
+				for(Sint32 sx = SDL_static_cast(Sint32, left); sx < 32 && SDL_static_cast(float, sx) < right; ++sx)
+				{
+					const float coverX = SDL_min(right, SDL_static_cast(float, sx + 1)) - SDL_max(left, SDL_static_cast(float, sx));
+					const unsigned char* src = &pixels[(sy * 32 + sx) * 4];
+					const float w = coverX * coverY * SDL_static_cast(float, src[3]);
+					c0 += w * src[0];
+					c1 += w * src[1];
+					c2 += w * src[2];
+					weight += w;
+				}
+			}
+			if(weight > 0.0f)
+			{
+				unsigned char* dst = &result[(y * 32 + x) * 4];
+				dst[0] = SDL_static_cast(unsigned char, SDL_min(255.0f, c0 / weight + 0.5f));
+				dst[1] = SDL_static_cast(unsigned char, SDL_min(255.0f, c1 / weight + 0.5f));
+				dst[2] = SDL_static_cast(unsigned char, SDL_min(255.0f, c2 / weight + 0.5f));
+				dst[3] = SDL_static_cast(unsigned char, SDL_min(255.0f, weight / area + 0.5f));
+			}
+		}
+	}
+	SDL_memcpy(pixels, result, sizeof(result));
+}
+
 unsigned char* Engine::LoadSprite(Uint32 spriteId, bool bgra)
 {
+	// A shrink size in the id's top byte, see SPRITE_SHRINK_SHIFT. Only when the sprite count leaves
+	// that byte free, so a real sprite id is never misread.
+	Uint32 shrinkSize = 0;
+	if(g_spriteCounts <= SPRITE_ID_MASK)
+	{
+		shrinkSize = (spriteId >> SPRITE_SHRINK_SHIFT);
+		spriteId &= SPRITE_ID_MASK;
+	}
 	if(spriteId == 0 || spriteId > g_spriteCounts)
 		return NULL;
 
-	if(bgra)
-		return g_spriteManager.LoadSprite_BGRA(spriteId);
-	return g_spriteManager.LoadSprite_RGBA(spriteId);
+	unsigned char* pixels = (bgra ? g_spriteManager.LoadSprite_BGRA(spriteId) : g_spriteManager.LoadSprite_RGBA(spriteId));
+	if(pixels && shrinkSize > 0)
+		shrinkSprite(pixels, shrinkSize);
+	return pixels;
 }
 
 unsigned char* Engine::LoadSpriteMask(Uint32 spriteId, Uint32 maskSpriteId, Uint32 outfitColor, bool bgra)
 {
+	// The outfit colours go on at full size, where the mask colours are exact; a requested shrink
+	// (see LoadSprite) is done after that.
+	Uint32 shrinkSize = 0;
+	if(g_spriteCounts <= SPRITE_ID_MASK)
+	{
+		shrinkSize = (spriteId >> SPRITE_SHRINK_SHIFT);
+		spriteId &= SPRITE_ID_MASK;
+		maskSpriteId &= SPRITE_ID_MASK;
+	}
+
 	unsigned char* pixels = LoadSprite(spriteId, bgra);
 	if(!pixels)
 		return NULL;
@@ -4126,6 +4149,8 @@ unsigned char* Engine::LoadSpriteMask(Uint32 spriteId, Uint32 maskSpriteId, Uint
 		}
 	}
 	SDL_free(tempPixels);
+	if(shrinkSize > 0)
+		shrinkSprite(pixels, shrinkSize);
 	return pixels;
 }
 

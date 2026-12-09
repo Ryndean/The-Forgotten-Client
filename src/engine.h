@@ -24,6 +24,12 @@
 
 #include "defines.h"
 
+// A sprite id can ask for a smaller copy of the sprite: a size of 1 to 31 pixels in its top byte
+// (sprite | size << SPRITE_SHRINK_SHIFT). Engine::LoadSprite then returns the sprite shrunk to that
+// size in the top-left corner of the usual 32x32 image, so it can be drawn pixel for pixel.
+const Uint32 SPRITE_SHRINK_SHIFT = 24;
+const Uint32 SPRITE_ID_MASK = 0x00FFFFFF;
+
 class Surface
 {
 	public:
