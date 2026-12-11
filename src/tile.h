@@ -48,12 +48,10 @@ class Tile
 		void reset();
 
 		void render(Sint32 posX, Sint32 posY, bool visible_tile);
-		void reRenderTile(Sint32 posX, Sint32 posY, bool stepCover = true);
-		void reRenderStepWalkers(const Position& otherPos, Sint32 posX, Sint32 posY);
-		void reRenderLyingCorpseNeighbours(Sint32 posX, Sint32 posY, bool stepCover);
-		void renderTopItems(Sint32 posX, Sint32 posY);
-		bool renderAboveGround(Sint32 posX, Sint32 posY, bool westCreature = false);
-		void renderStepCover(Creature* creature, Sint32 posX, Sint32 posY);
+		void reRenderTile(Sint32 posX, Sint32 posY);
+		void renderCreatures(Sint32 posX, Sint32 posY);
+		void renderEffects(Sint32 posX, Sint32 posY, bool deleteFinished);
+		void renderTopItems(Sint32 posX, Sint32 posY, bool visible_tile);
 		void renderInformations(Sint32 posX, Sint32 posY, Sint32 drawX, Sint32 drawY, float scale, bool visible);
 
 		Uint32 getThingStackPos(Thing* thing);

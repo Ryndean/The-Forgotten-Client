@@ -268,16 +268,18 @@ void Map::render()
 			} while(++y < GAME_MAP_HEIGHT);
 		}
 
-		Sint32 posY = -32 + offsetY, y = 0;
+		//Column by column, west to east, each column north to south, as the 7.72 client draws the map.
+		//So of two tiles that touch at a corner, the south-west one is drawn first: a big item there
+		//goes under a corpse or creature north-east of it, not over it.
+		Sint32 posX = -32 + offsetX, x = 0;
 		do
 		{
-			Sint32 posX = -32 + offsetX, x = 0;
+			Sint32 posY = -32 + offsetY, y = 0;
 			do
 			{
 				Tile* tile = m_tiles[z][y][x];
 				if(tile)
 				{
-					//A tile with a lying corpse draws the creatures north and west of it again itself (Tile::render)
 					tile->render(posX, posY, (m_cachedFirstFullGrounds[y][x] >= z));
 					if(g_engine.getLightMode() != CLIENT_LIGHT_MODE_NONE && z == GAME_PLAYER_FLOOR + 1)
 					{
@@ -292,10 +294,10 @@ void Map::render()
 						}
 					}
 				}
-				posX += 32;
-			} while(++x < GAME_MAP_WIDTH);
-			posY += 32;
-		} while(++y < GAME_MAP_HEIGHT);
+				posY += 32;
+			} while(++y < GAME_MAP_HEIGHT);
+			posX += 32;
+		} while(++x < GAME_MAP_WIDTH);
 
 		Sint32 offsetZ = (z - SDL_static_cast(Sint32, m_centerPosition.z));
 		std::vector<DistanceEffect*>& distanceEffects = m_distanceEffects[z];

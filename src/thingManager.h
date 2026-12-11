@@ -325,11 +325,6 @@ class ThingType
 		Uint16 m_cyclopediaType = 0;
 
 		Uint16 m_id = 0;
-
-		// Item::getOnTopBackLayers' cache, worked out on first use (the move operations leave it to be
-		// worked out again)
-		Uint8 m_onTopBackLayers = 0;
-		bool m_onTopBackLayersChecked = false;
 };
 
 class ThingManager

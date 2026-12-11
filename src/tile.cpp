@@ -28,10 +28,6 @@
 
 extern Map g_map;
 
-// The tile with a lying corpse that Tile::render is drawing right now, from the moment the corpse
-// is on screen until the tile is done; NULL otherwise. See Tile::renderAboveGround.
-static Tile* s_lyingCorpseTile = NULL;
-
 Tile::~Tile()
 {
 	for(std::vector<Creature*>::iterator it = m_walkCreatures.begin(), end = m_walkCreatures.end(); it != end; ++it)
@@ -88,6 +84,11 @@ Sint32 Tile::calculateElevation()
 
 void Tile::render(Sint32 posX, Sint32 posY, bool visible_tile)
 {
+	// Draws this tile as the 7.72 client does. Map::render draws the tiles column by column, west
+	// to east, each column north to south. Here: the ground and the items, each raised by the
+	// elevation of those under it; over a lying corpse, what stands on the tiles north-west, west
+	// and north of it again; the creatures this tile's square draws (renderCreatures); the
+	// effects; and last the always-on-top items, whole.
 	Sint32 displacedItems = 0;
 	m_tileElevation = 0;
 	if(m_ground)
@@ -127,44 +128,123 @@ void Tile::render(Sint32 posX, Sint32 posY, bool visible_tile)
 		}
 	}
 
-	// A lying corpse's sprite reaches over the tiles north and west of this one, where it lies on
-	// the ground under whoever stands there. Those tiles were drawn before the corpse, so draw their
-	// creatures again over it. This has to come before this tile's own creatures: someone standing
-	// on the corpse is in front of the ones north and west of it. (Map::render used to do this after
-	// the whole tile, which put those creatures on top of the one standing on the corpse.)
+	// A lying corpse's sprite reaches over the tiles north-west, west and north of this one, which
+	// were drawn before it. The 7.72 client then draws those three again, in this order, without
+	// their items, so whatever stands there is in front of the corpse. Only what stands in their
+	// squares counts: a creature walking away from one of them is covered once it is drawn with
+	// the next tile.
 	if(m_lyingCorpses)
 	{
-		s_lyingCorpseTile = this;
-		reRenderLyingCorpseNeighbours(posX, posY, true);
+		Tile* tile = g_map.getTile(Position(SDL_static_cast(Uint16, m_position.x - 1), SDL_static_cast(Uint16, m_position.y - 1), m_position.z));
+		if(tile)
+			tile->reRenderTile(posX - 32, posY - 32);
+
+		tile = g_map.getTile(Position(SDL_static_cast(Uint16, m_position.x - 1), m_position.y, m_position.z));
+		if(tile)
+			tile->reRenderTile(posX - 32, posY);
+
+		tile = g_map.getTile(Position(m_position.x, SDL_static_cast(Uint16, m_position.y - 1), m_position.z));
+		if(tile)
+			tile->reRenderTile(posX, posY - 32);
 	}
 
-	// An open door's leaf stands behind the creatures in the doorway, only its frame goes over them
-	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
-	{
-		Item* item = (*it);
-		if(item->getTopOrder() == 3)
-			item->renderOnTop(posX, posY, false);
-	}
+	renderCreatures(posX - m_tileElevation, posY - m_tileElevation);
+	renderEffects(posX - m_tileElevation, posY - m_tileElevation, true);
+	renderTopItems(posX, posY, visible_tile);
+}
 
-	posX -= m_tileElevation;
-	posY -= m_tileElevation;
-	for(std::vector<Creature*>::reverse_iterator it = m_creatures.rbegin(), end = m_creatures.rend(); it != end; ++it)
-	{
-		Creature* creature = (*it);
-		if(!creature->isWalkingCheck())
-			creature->render(posX, posY);
-	}
+void Tile::reRenderTile(Sint32 posX, Sint32 posY)
+{
+	// What render() draws above the items, again, at the elevation the items gave this tile (a
+	// lying corpse south or east of it calls this, see render). posX/posY is this tile's screen
+	// position without elevation.
+	renderCreatures(posX - m_tileElevation, posY - m_tileElevation);
+	renderEffects(posX - m_tileElevation, posY - m_tileElevation, false);
+	renderTopItems(posX, posY, true);
+}
 
-	for(std::vector<Creature*>::iterator it = m_walkCreatures.begin(), end = m_walkCreatures.end(); it != end; ++it)
+void Tile::renderCreatures(Sint32 posX, Sint32 posY)
+{
+	// The 7.72 client draws a creature with the tile whose square holds the bottom-right corner of
+	// its sprite's 32x32 base, after the walk offset and the outfit's displacement. A creature
+	// standing still is drawn with its own tile (its sprite sits 8 pixels up and left). One walking
+	// is drawn with the tile it leaves until it is 8 pixels into the step and with the tile it
+	// enters after that, so what the tiles after the first one draw covers it, and a tall item
+	// south of its start covers it only for those first pixels. The tile looks for such creatures
+	// on itself and the eight tiles around it, takes at most 10, draws them north to south and
+	// then west to east, and draws them all at its own elevation. posX/posY is this tile's screen
+	// position with its elevation subtracted.
+	struct CellCreature
 	{
-		Creature* creature = (*it);
-		if(creature->isWalkingCheck())
+		Creature* creature;
+		Sint32 relX;
+		Sint32 relY;
+		Sint32 tileX;
+		Sint32 tileY;
+	};
+
+	CellCreature cell[10];
+	Sint32 count = 0;
+	for(Sint32 dx = -1; dx <= 1; ++dx)
+	{
+		for(Sint32 dy = -1; dy <= 1; ++dy)
 		{
-			creature->render(posX - creature->getWalkOffsetX(), posY - creature->getWalkOffsetY());
-			renderStepCover(creature, posX + m_tileElevation, posY + m_tileElevation);
+			Tile* tile = this;
+			if(dx != 0 || dy != 0)
+				tile = g_map.getTile(Position(SDL_static_cast(Uint16, m_position.x + dx), SDL_static_cast(Uint16, m_position.y + dy), m_position.z));
+			if(!tile)
+				continue;
+
+			for(size_t i = 0; i < tile->m_creatures.size() && count < 10; ++i)
+			{
+				Creature* creature = tile->m_creatures[i];
+				// An invisible monster isn't drawn at all; an invisible player is drawn as the shimmer
+				if(creature->getLookType() == 0 && creature->getLookTypeEx() == 0 && !creature->isPlayer())
+					continue;
+
+				creature->update();
+				// A walking creature's offset counts from the tile it walks to. That is the tile it
+				// is on, except for the local player's own step before the server confirms it.
+				const Position& stand = (creature->isWalkingCheck() ? creature->getStepToPosition() : tile->m_position);
+				if(stand.z != m_position.z)
+					continue;
+
+				std::pair<Sint32, Sint32> displacement = creature->getDisplacement();
+				Sint32 tileX = (SDL_static_cast(Sint32, stand.x) - SDL_static_cast(Sint32, m_position.x)) * 32;
+				Sint32 tileY = (SDL_static_cast(Sint32, stand.y) - SDL_static_cast(Sint32, m_position.y)) * 32;
+				Sint32 relX = tileX - displacement.first + creature->getOffsetX();
+				Sint32 relY = tileY - displacement.second + creature->getOffsetY();
+				if(relX <= -32 || relX > 0 || relY <= -32 || relY > 0)
+					continue;
+
+				cell[count].creature = creature;
+				cell[count].relX = relX;
+				cell[count].relY = relY;
+				cell[count].tileX = tileX;
+				cell[count].tileY = tileY;
+				++count;
+			}
 		}
 	}
 
+	// The 7.72 client's own sort, which also reverses creatures that share a spot: of several
+	// standing on one tile, the first in the stack is drawn last, on top
+	for(Sint32 i = 0; i < count - 1; ++i)
+	{
+		for(Sint32 j = i + 1; j < count; ++j)
+		{
+			if(cell[j].relY < cell[i].relY || (cell[j].relY == cell[i].relY && cell[j].relX <= cell[i].relX))
+				std::swap(cell[i], cell[j]);
+		}
+	}
+
+	for(Sint32 i = 0; i < count; ++i)
+		cell[i].creature->render(posX + cell[i].tileX, posY + cell[i].tileY);
+}
+
+void Tile::renderEffects(Sint32 posX, Sint32 posY, bool deleteFinished)
+{
+	// posX/posY is this tile's screen position with its elevation subtracted
 	for(std::vector<Effect*>::iterator it = m_effects.begin(); it != m_effects.end();)
 	{
 		Effect* effect = (*it);
@@ -173,320 +253,37 @@ void Tile::render(Sint32 posX, Sint32 posY, bool visible_tile)
 			++it;
 			continue;
 		}
-		
+
 		if(effect->canBeDeleted())
 		{
-			delete effect;
-			it = m_effects.erase(it);
+			if(deleteFinished)
+			{
+				delete effect;
+				it = m_effects.erase(it);
+			}
+			else
+				++it;
 		}
 		else
 		{
-			// Drawn with its own tile, over the creatures here, as the old (7.x) clients do: tiles
+			// Drawn with its own tile, over the creatures it draws, as the 7.72 client does: tiles
 			// drawn later (south and east) cover it, e.g. a wall south of the player hides the
 			// effect's lower part just as it hides the player's feet
 			effect->render(posX, posY);
 			++it;
 		}
 	}
-
-	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
-	{
-		Item* item = (*it);
-		if(item->getTopOrder() == 3)
-			item->renderOnTop(posX + m_tileElevation, posY + m_tileElevation, true, visible_tile);
-	}
-	s_lyingCorpseTile = NULL;
 }
 
-void Tile::reRenderLyingCorpseNeighbours(Sint32 posX, Sint32 posY, bool stepCover)
+void Tile::renderTopItems(Sint32 posX, Sint32 posY, bool visible_tile)
 {
-	// Draws again, over this tile's lying corpse, the creatures the corpse lies under: those of the
-	// tiles north-west, north and west of this one. posX/posY is this tile's screen position without
-	// elevation.
-	const Position northWest(SDL_static_cast(Uint16, m_position.x - 1), SDL_static_cast(Uint16, m_position.y - 1), m_position.z);
-	const Position north(m_position.x, SDL_static_cast(Uint16, m_position.y - 1), m_position.z);
-	const Position west(SDL_static_cast(Uint16, m_position.x - 1), m_position.y, m_position.z);
-
-	Tile* tile = g_map.getTile(northWest);
-	if(tile)
-		tile->reRenderTile(posX - 32, posY - 32, stepCover);
-
-	// A walking creature is kept on the later tile of its step. One walking between the north-west
-	// tile and the tile two west of this one is kept on that tile, and one walking between the north
-	// tile and the north-east tile on the north-east one. Neither of those is drawn again here, so
-	// the corpse covered such a walker until it landed: draw those walkers again too.
-	tile = g_map.getTile(Position(SDL_static_cast(Uint16, m_position.x - 2), m_position.y, m_position.z));
-	if(tile)
-		tile->reRenderStepWalkers(northWest, posX - 64, posY);
-
-	tile = g_map.getTile(north);
-	if(tile)
-		tile->reRenderTile(posX, posY - 32, stepCover);
-
-	tile = g_map.getTile(Position(SDL_static_cast(Uint16, m_position.x + 1), SDL_static_cast(Uint16, m_position.y - 1), m_position.z));
-	if(tile)
-		tile->reRenderStepWalkers(north, posX + 32, posY - 32);
-
-	tile = g_map.getTile(west);
-	if(tile)
-		tile->reRenderTile(posX - 32, posY, stepCover);
-}
-
-void Tile::reRenderStepWalkers(const Position& otherPos, Sint32 posX, Sint32 posY)
-{
-	// Draws again the creatures kept on this tile whose step starts or ends on otherPos (see
-	// reRenderLyingCorpseNeighbours). As when they were first drawn, the always-on-top items of the
-	// tile a walker is nearer to go over it, and this tile's go over all of its creatures. posX/posY
-	// is this tile's screen position without elevation.
-	bool drawn = false;
-	for(std::vector<Creature*>::iterator it = m_walkCreatures.begin(), end = m_walkCreatures.end(); it != end; ++it)
-	{
-		Creature* creature = (*it);
-		if(!creature->isWalkingCheck() || (creature->getStepFromPosition() != otherPos && creature->getStepToPosition() != otherPos))
-			continue;
-
-		creature->render(posX - m_tileElevation - creature->getWalkOffsetX(), posY - m_tileElevation - creature->getWalkOffsetY());
-		drawn = true;
-
-		const Position& stepPos = (creature->getWalkedPixels() < 16 ? creature->getStepFromPosition() : creature->getStepToPosition());
-		if(stepPos == otherPos)
-		{
-			Tile* otherTile = g_map.getTile(otherPos);
-			if(otherTile)
-			{
-				otherTile->renderTopItems(posX + (SDL_static_cast(Sint32, otherPos.x) - SDL_static_cast(Sint32, m_position.x)) * 32,
-					posY + (SDL_static_cast(Sint32, otherPos.y) - SDL_static_cast(Sint32, m_position.y)) * 32);
-			}
-		}
-	}
-
-	if(drawn)
-		renderTopItems(posX, posY);
-}
-
-void Tile::renderTopItems(Sint32 posX, Sint32 posY)
-{
-	// The part of the always-on-top items that goes over creatures (an open door's frame, not its leaf)
+	// The always-on-top items (open doors, archways), whole, over everything else this tile draws.
+	// posX/posY is this tile's screen position without elevation: they don't rise with it.
 	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
 	{
 		Item* item = (*it);
 		if(item->getTopOrder() == 3)
-			item->renderOnTop(posX, posY, true);
-	}
-}
-
-bool Tile::renderAboveGround(Sint32 posX, Sint32 posY, bool westCreature)
-{
-	// What render() draws above the ground, in the same order and at the same elevations, without
-	// changing anything (renderStepCover draws a tile again over a creature drawn later in the
-	// frame). Returns whether anything was drawn. The ground and its borders lie flat, under
-	// everything, and aren't drawn again - except those bigger than a tile, such as the 2x2 mountain
-	// grounds: they reach over the tile west of them like a wall, so they cover what that tile drew,
-	// and leaving them out let mountain pieces pop over them
-	bool drawn = false;
-	Sint32 elevation = 0;
-
-	// A lying corpse is no wall: it lies on the ground under the creatures around it. Two cases
-	// where this tile's items are therefore left out and only what stands on them is drawn again:
-	// - This tile has a lying corpse and the creature being covered belongs to the tile just west
-	//   of it (westCreature). That creature is drawn over everything this tile draws before its own
-	//   creatures (reRenderLyingCorpseNeighbours), so walking north or south beside the corpse must
-	//   not put the corpse's left part over it.
-	// - This tile is one of the three north of a lying-corpse tile that is being drawn right now.
-	//   Its items lie under that corpse, and drawing them again would put them on top of it.
-	bool items = true;
-	if(m_lyingCorpses && westCreature)
-		items = false;
-	else if(s_lyingCorpseTile)
-	{
-		const Position& corpsePos = s_lyingCorpseTile->m_position;
-		if(m_position.z == corpsePos.z && m_position.y + 1 == corpsePos.y && m_position.x + 1 >= corpsePos.x && m_position.x <= corpsePos.x + 1)
-			items = false;
-	}
-
-	if(m_ground)
-	{
-		if(items && m_ground->isBiggerThanTile())
-		{
-			m_ground->render(posX, posY, true);
-			drawn = true;
-		}
-		if(m_ground->hasElevation())
-			elevation = UTIL_min<Sint32>(ITEM_MAX_ELEVATION, m_ground->getElevation());
-	}
-
-	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
-	{
-		Item* item = (*it);
-		if(item->getTopOrder() == 3)
-			continue;
-
-		if(items && (item->getTopOrder() != 1 || item->isBiggerThanTile()))
-		{
-			item->render(posX - elevation, posY - elevation, true);
-			drawn = true;
-		}
-		if(item->hasElevation())
-			elevation = UTIL_min<Sint32>(ITEM_MAX_ELEVATION, elevation + item->getElevation());
-	}
-
-	for(std::vector<Item*>::reverse_iterator it = m_downItems.rbegin(), end = m_downItems.rend(); it != end; ++it)
-	{
-		Item* item = (*it);
-		if(items)
-		{
-			item->render(posX - elevation, posY - elevation, true);
-			drawn = true;
-		}
-		if(item->hasElevation())
-			elevation = UTIL_min<Sint32>(ITEM_MAX_ELEVATION, elevation + item->getElevation());
-	}
-
-	// This tile's lying corpse was just drawn again, over the creatures north and west of it: put
-	// them back on top, as render() does. Without their step covers, which could lead back here.
-	if(items && m_lyingCorpses)
-		reRenderLyingCorpseNeighbours(posX, posY, false);
-
-	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
-	{
-		Item* item = (*it);
-		if(item->getTopOrder() == 3)
-			item->renderOnTop(posX, posY, false);
-	}
-
-	posX -= elevation;
-	posY -= elevation;
-	for(std::vector<Creature*>::reverse_iterator it = m_creatures.rbegin(), end = m_creatures.rend(); it != end; ++it)
-	{
-		Creature* creature = (*it);
-		if(!creature->isWalkingCheck())
-		{
-			creature->render(posX, posY);
-			drawn = true;
-		}
-	}
-
-	for(std::vector<Creature*>::iterator it = m_walkCreatures.begin(), end = m_walkCreatures.end(); it != end; ++it)
-	{
-		Creature* creature = (*it);
-		if(creature->isWalkingCheck())
-		{
-			creature->render(posX - creature->getWalkOffsetX(), posY - creature->getWalkOffsetY());
-			drawn = true;
-		}
-	}
-
-	for(std::vector<Effect*>::iterator it = m_effects.begin(), end = m_effects.end(); it != end; ++it)
-	{
-		Effect* effect = (*it);
-		if(!effect->isDelayed() && !effect->canBeDeleted())
-		{
-			effect->render(posX, posY);
-			drawn = true;
-		}
-	}
-
-	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
-	{
-		Item* item = (*it);
-		if(item->getTopOrder() == 3)
-		{
-			item->renderOnTop(posX + elevation, posY + elevation, true);
-			drawn = true;
-		}
-	}
-	return drawn;
-}
-
-void Tile::renderStepCover(Creature* creature, Sint32 posX, Sint32 posY)
-{
-	// A walking creature is drawn with whichever tile of its step is drawn last (the south or east
-	// one), so the ground there can't paint over its feet. While it is nearer the step's other tile
-	// (the first half of the step for the tile it leaves, the second half for the one it enters) it
-	// belongs in the draw order with that tile, as when it stands there: under the front part of the
-	// tile's always-on-top items (an open door's frame, an archway; renderTopItems), and under what
-	// the tiles after it in its row draw, such as the wall east of a doorway, whose left end overlaps
-	// the doorway. Draw those again over the creature. So walking out of a doorway southward keeps
-	// it behind the frame and the wall until halfway, and walking in from the south puts it behind
-	// them from halfway. The ground and its borders are not drawn again: the creature stands on
-	// them. posX/posY is this tile's screen position without elevation.
-	const Position& stepPos = (creature->getWalkedPixels() < 16 ? creature->getStepFromPosition() : creature->getStepToPosition());
-	if(stepPos.z != m_position.z)
-		return;
-
-	// Only a tile drawn before this one: a row above, or this row further west
-	if(stepPos.y > m_position.y || (stepPos.y == m_position.y && stepPos.x >= m_position.x))
-		return;
-
-	Sint32 stepX = posX + (SDL_static_cast(Sint32, stepPos.x) - SDL_static_cast(Sint32, m_position.x)) * 32;
-	Sint32 stepY = posY + (SDL_static_cast(Sint32, stepPos.y) - SDL_static_cast(Sint32, m_position.y)) * 32;
-	Tile* stepTile = g_map.getTile(stepPos);
-	if(stepTile)
-		stepTile->renderTopItems(stepX, stepY);
-
-	// In this row the step tile is the one just west of this tile, so nothing is drawn in between
-	if(stepPos.y == m_position.y)
-		return;
-
-	// The rest of its row was drawn after it. A sprite reaches at most one tile west of its own, so
-	// drawing a tile again can cover the left end of the next tile's sprites: carry on east while a
-	// tile draws anything. Always try the first two, since a diagonal step reaches a column east.
-	Position eastPos = stepPos;
-	for(Sint32 i = 1; i < GAME_MAP_WIDTH; ++i)
-	{
-		++eastPos.x;
-		Tile* eastTile = g_map.getTile(eastPos);
-		bool drawn = (eastTile && eastTile->renderAboveGround(stepX + i * 32, stepY, i == 1));
-		if(!drawn && i >= 2)
-			break;
-	}
-}
-
-void Tile::reRenderTile(Sint32 posX, Sint32 posY, bool stepCover)
-{
-	// Draws this tile's creatures, effects and always-on-top items again (over a lying corpse on a
-	// tile south or east of it, see reRenderLyingCorpseNeighbours). posX/posY is this tile's screen
-	// position without elevation.
-	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
-	{
-		Item* item = (*it);
-		if(item->getTopOrder() == 3)
-			item->renderOnTop(posX, posY, false);
-	}
-
-	posX -= m_tileElevation;
-	posY -= m_tileElevation;
-	for(std::vector<Creature*>::reverse_iterator it = m_creatures.rbegin(), end = m_creatures.rend(); it != end; ++it)
-	{
-		Creature* creature = (*it);
-		if(!creature->isWalkingCheck())
-			creature->render(posX, posY);
-	}
-
-	for(std::vector<Creature*>::iterator it = m_walkCreatures.begin(), end = m_walkCreatures.end(); it != end; ++it)
-	{
-		Creature* creature = (*it);
-		if(creature->isWalkingCheck())
-		{
-			creature->render(posX - creature->getWalkOffsetX(), posY - creature->getWalkOffsetY());
-			if(stepCover)
-				renderStepCover(creature, posX + m_tileElevation, posY + m_tileElevation);
-		}
-	}
-
-	// The creatures drawn again above would cover this tile's effects, which go over them
-	for(std::vector<Effect*>::iterator it = m_effects.begin(), end = m_effects.end(); it != end; ++it)
-	{
-		Effect* effect = (*it);
-		if(!effect->isDelayed() && !effect->canBeDeleted())
-			effect->render(posX, posY);
-	}
-
-	for(std::vector<Item*>::iterator it = m_topItems.begin(), end = m_topItems.end(); it != end; ++it)
-	{
-		Item* item = (*it);
-		if(item->getTopOrder() == 3)
-			item->renderOnTop(posX + m_tileElevation, posY + m_tileElevation, true);
+			item->render(posX, posY, visible_tile);
 	}
 }
 
