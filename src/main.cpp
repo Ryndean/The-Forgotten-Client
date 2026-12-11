@@ -31,8 +31,6 @@
 #include <ctime>
 #include <vector>
 
-#define SDL_REPEAT 2
-
 SDL_Cursor* g_currentCursor = NULL;
 SDL_Cursor* g_cursors[CLIENT_CURSOR_LAST];
 Connection* g_connection = NULL;
@@ -176,15 +174,25 @@ void SDL_CheckKeyRepeat()
 			if(interval > g_keyRepeat.interval)
 			{
 				g_keyRepeat.timestamp = g_frameTime;
+				SDL_Window* focus = SDL_GetKeyboardFocus();
+				if(!focus || SDL_GetWindowID(focus) != g_engine.m_windowId)
+					return;
+
+				//The repeat goes straight to the engine. It used to be pushed into SDL's queue with a
+				//made-up key state to tell it apart from SDL's own repeats (which we drop), but SDL2 on
+				//top of SDL3 (sdl2-compat, used by newer Linux systems such as Fedora) rewrites the state
+				//of a pushed key event, so every repeat was dropped and holding a key did nothing.
 				SDL_Event event;
+				SDL_zero(event);
 				event.key.type = SDL_KEYDOWN;
-				event.key.state = SDL_REPEAT;
+				event.key.timestamp = g_frameTime;
+				event.key.windowID = SDL_GetWindowID(focus);
+				event.key.state = SDL_PRESSED;
 				event.key.repeat = 1;
 				event.key.keysym.scancode = SDL_SCANCODE_UNKNOWN; //We don't use scancodes
 				event.key.keysym.sym = g_keyRepeat.key;
-				event.key.keysym.mod = SDL_static_cast(Uint16, SDL_GetModState());
-				event.key.windowID = (SDL_GetKeyboardFocus() ? SDL_GetWindowID(SDL_GetKeyboardFocus()) : 0);
-				SDL_PushEvent(&event);
+				event.key.keysym.mod = UTIL_parseModifiers(SDL_static_cast(Uint16, SDL_GetModState()));
+				g_engine.onKeyDown(event);
 			}
 		}
 	}
@@ -576,12 +584,11 @@ int main(int argc, char* argv[])
 					case SDL_KEYDOWN:
 					case SDL_KEYUP:
 					{
-						if(event.key.windowID == g_engine.m_windowId && (event.key.state == SDL_REPEAT || event.key.repeat == 0))
+						//SDL's own key repeats are dropped, SDL_CheckKeyRepeat makes ours
+						if(event.key.windowID == g_engine.m_windowId && event.key.repeat == 0)
 						{
 							event.key.keysym.mod = UTIL_parseModifiers(event.key.keysym.mod);
-							if(event.key.state == SDL_REPEAT)
-								g_engine.onKeyDown(event);
-							else if(event.key.state == SDL_PRESSED)
+							if(event.key.state == SDL_PRESSED)
 							{
 								g_engine.onKeyDown(event);
 								if(g_keyRepeat.timestamp == 0 || g_keyRepeat.key != event.key.keysym.sym)
