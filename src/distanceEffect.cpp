@@ -100,7 +100,9 @@ DistanceEffect::DistanceEffect(const Position& from, const Position& to, Uint16 
 			m_yPattern = 2;
 		}
 	}
-	m_flightTime = SDL_sqrtf(SDL_static_cast(float, (dx * dx) + (dy * dy))) / 10.0f;
+	// As in the original 7.72 client: 150 ms for every whole unit of the square root of the distance,
+	// so 150 ms for a flight under 4 squares, 300 ms under 9, 450 ms beyond
+	m_flightTime = SDL_static_cast(float, SDL_static_cast(Sint32, SDL_sqrtf(SDL_sqrtf(SDL_static_cast(float, (dx * dx) + (dy * dy)))))) * 0.15f;
 	++distanceEffectCount;
 }
 
@@ -169,6 +171,10 @@ Uint16 DistanceEffect::getID()
 
 float DistanceEffect::getFlightProgress()
 {
+	// a missile to its own square has no flight
+	if(m_flightTime <= 0.f)
+		return 2.f;
+
 	return (g_frameTime - m_startTime) / (1000.f * m_flightTime);
 }
 
