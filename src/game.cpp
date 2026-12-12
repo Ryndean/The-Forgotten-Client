@@ -619,12 +619,13 @@ void Game::processWalkCancel(Direction direction)
 			return;
 	}
 
-	// An action sent during a map walk (a use, a move, a spell, chat...). Servers that queue a
+	// An action sent while walking (an attack, a use, a move, a spell, chat...). Servers that queue a
 	// player's actions the way the original game server did (e.g. TVP) drop the walk for it and queue
 	// the action, plus a walk of their own when the action is out of reach (going to the rope spot
 	// before roping up). Any walk request now would wipe that queue, so nothing is re-sent, not even
-	// the step that was cut. As in the original client, the route is dropped: a walk that fits in one
-	// route ends here, and a longer one carries on once the server has done the action (Game::update).
+	// the step that was cut. As in the original client, a map walk's route is dropped: a walk that
+	// fits in one route ends here, and a longer one carries on once the server has done the action
+	// (Game::update). A held movement key takes its next step on its own.
 	if(m_actionCancelUntil != 0)
 	{
 		bool actionCancel = (SDL_static_cast(Sint32, m_actionCancelUntil - g_frameTime) > 0);
@@ -1182,14 +1183,12 @@ void Game::sendAttack(Creature* creature)
 		ProtocolGame* game = GET_SAFE_PROTOCOLGAME;
 		if(game && game->canPerformAction())
 		{
-			// Attacking with Chase Opponent on means "go after it", and it is the newer command, so it
-			// ends a map walk that is still running (as in the original client). Left running, the walk
-			// was re-sent by the walk-cancel retry after the server dropped it for the attack, and that
-			// re-send switched chase off through the Auto Chase Off rule in startAutoWalk(), which is
-			// meant for a new map click. With Stand selected the walk goes on and the attack happens
-			// on the move.
-			if(m_attackId != 0 && g_engine.getChaseMode() == CHASEMODE_FOLLOW)
-				stopAutoWalk();
+			// As in the original client, an attack ends a map walk that is still running (with Stand
+			// selected too). Left running, the walk was re-sent by the walk-cancel retry after the
+			// server dropped it for the attack, and that re-send switched chase off through the Auto
+			// Chase Off rule in startAutoWalk(), which is meant for a new map click. Ending an attack
+			// doesn't end the walk here, but a server like TVP drops it for that too.
+			walkActionSent(m_attackId != 0);
 
 			if(m_followId)
 				game->sendFollow(0, sequence);
@@ -1214,10 +1213,9 @@ void Game::sendFollow(Creature* creature)
 		ProtocolGame* game = GET_SAFE_PROTOCOLGAME;
 		if(game && game->canPerformAction())
 		{
-			// Same as an attack with chase on: following is the newer command, so it ends a running
-			// map walk. The re-sent walk used to cancel the follow straight away (startAutoWalk()).
-			if(m_followId != 0)
-				stopAutoWalk();
+			// Same as an attack: following ends a running map walk, as in the original client. The
+			// re-sent walk used to cancel the follow straight away (startAutoWalk()).
+			walkActionSent(m_followId != 0);
 
 			if(m_attackId)
 				game->sendAttack(0, sequence);
@@ -1838,17 +1836,17 @@ bool Game::isAutoWalking()
 
 void Game::walkActionSent(bool endsMapWalk)
 {
-	// Called right before an action the server queues is sent (a use, a move, a spell or chat, turning
-	// an item, a trade request). If a map walk is running, a server like TVP drops it for that action:
-	// the cancel it answers with is then handled as the original client does (processWalkCancel).
+	// Called right before an action the server queues is sent (an attack, a follow, a use, a move, a
+	// spell or chat, turning an item, a trade request). If the player is walking, a server like TVP
+	// drops that walk for it: the cancel it answers with is then handled as the original client does
+	// (processWalkCancel). That also goes for a step taken with the movement keys.
+	m_actionCancelUntil = g_frameTime + ACTION_WALK_CANCEL_WINDOW;
 	if(!isAutoWalking())
 		return;
 
-	m_actionCancelUntil = g_frameTime + ACTION_WALK_CANCEL_WINDOW;
-
-	// The original client drops its map walk before it sends a use, use-with or move of something on
-	// the map, a use on a creature, or a trade request. Nothing is sent: a server like TVP drops the
-	// walk itself, and when the target is out of reach it walks there on its own.
+	// The original client drops its map walk before it sends an attack, a follow, a use, use-with or
+	// move of something on the map, a use on a creature, or a trade request. Nothing is sent: a server
+	// like TVP drops the walk itself, and when the target is out of reach it walks there on its own.
 	if(endsMapWalk)
 	{
 		m_autoWalkDestination.x = 0xFFFF;

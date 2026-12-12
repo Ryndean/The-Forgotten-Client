@@ -193,9 +193,6 @@ class Game
 		void stopActions();
 		void startAutoWalk(const Position& toPosition, bool clicked = true);
 		void stopAutoWalk();
-		bool isAutoWalking();
-		void walkActionSent(bool endsMapWalk);
-		bool autoWalkPastCurrentRoute();
 		void checkServerMovement(Direction dir);
 		void checkLocalCreatureMovement();
 		void beginServerUpdate();
@@ -369,10 +366,6 @@ class Game
 		Uint32 m_resentWalkStartTime = 0; //start time of the prewalk step already resent once (processWalkCancel())
 		bool m_stopWalkPending = false; //a map walk was stopped and the server's cancel for its leftover steps hasn't come yet
 		Uint32 m_takeoverWalkStartTime = 0; //start time of the first key step after that stop (processWalkCancel())
-		Uint32 m_actionCancelUntil = 0; //an action was sent while walking: a walk cancel before this time is the server dropping the walk for it (processWalkCancel())
-		bool m_walkRetryAfterAction = false; //m_walkRetryTime resumes a long map walk after an action, once the step under way has ended (Game::update())
-		Position m_routeStartPos; //where the walk last sent to the server starts (autoWalkPastCurrentRoute())
-		std::vector<Direction> m_routePath; //that walk, first step first
 
 		Sint32 m_playerTournamentFactor = 0;
 		Sint32 m_playerCharmPoints = 0;
