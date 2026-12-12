@@ -76,6 +76,7 @@ class Tile
 
 		bool isLookingPossible();
 		bool isWalkable(bool countCreatures = true);
+		bool hasGround() {return (m_ground != NULL);}
 		bool isPathable();
 		Sint32 getHeightCount();
 		bool mustHookEast();

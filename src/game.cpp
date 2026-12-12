@@ -1687,19 +1687,23 @@ void Game::stopActions()
 	}
 }
 
-void Game::startAutoWalk(const Position& toPosition, bool clicked)
+void Game::startAutoWalk(const Position& toPosition, bool clicked, bool mustReach)
 {
 	// clicked = the player clicked a destination (game window, minimap). The client's own calls,
 	// which re-send or continue a walk already under way, pass false: only a real click may cancel
 	// a follow or switch chase off below, or a walk re-sent after an interruption would undo a
 	// command the player gave after that click.
+	// mustReach = false for a minimap click: as in the original client, such a walk ends beside a
+	// blocked destination instead of being refused (a re-sent walk keeps the kind of its click)
 	Position& pos = g_map.getCentralPosition();
 	m_autoWalkDestination = toPosition;
 	m_limitWalkDestination.x = 0xFFFF;
+	m_routeStopsBeside = false;
 	if(clicked)
 	{
 		m_autoWalkClicked = true;
 		m_actionCancelUntil = 0;
+		m_autoWalkMustReach = mustReach;
 	}
 
 	// A map/screen click to walk cancels an active follow, matching the real client (same reasoning
@@ -1727,7 +1731,24 @@ void Game::startAutoWalk(const Position& toPosition, bool clicked)
 		return;
 	}
 
-	PathFind result = g_map.findPath(m_autoWalkDirections, pos, toPosition);
+	// The original refuses a minimap click, like a game window click, on a square in view that can't
+	// be walked on: a wall, water, or a creature standing there (it counts creatures as unpassable
+	// objects). Only squares out of view are left to the route, which ends beside one recorded as
+	// blocked on the automap (a creature last seen there, for example). Checked once, for the click.
+	if(clickedWalk && !m_autoWalkMustReach && toPosition.z == pos.z && toPosition != pos)
+	{
+		Tile* endTile = g_map.getTile(toPosition);
+		if(endTile && endTile->hasGround() && !endTile->isWalkable())
+		{
+			g_game.processTextMessage(MessageFailure, "Sorry, not possible.");
+			m_autoWalkDestination.x = 0xFFFF;
+			m_autoWalkDirections.clear();
+			return;
+		}
+	}
+
+	bool stopsBeside = false;
+	PathFind result = g_map.findPath(m_autoWalkDirections, pos, toPosition, m_autoWalkMustReach, &stopsBeside);
 	if(result != PathFind_ReturnSuccessfull)
 	{
 		switch(result)
@@ -1800,6 +1821,7 @@ void Game::startAutoWalk(const Position& toPosition, bool clicked)
 
 	m_routeStartPos = pos;
 	m_routePath.assign(m_autoWalkDirections.rbegin(), m_autoWalkDirections.rend());
+	m_routeStopsBeside = stopsBeside;
 	sendAutoWalk(m_autoWalkDirections);
 	if(m_startingAutoWalk)
 		return; //never recurse: the outer call already runs checkLocalCreatureMovement()
@@ -1897,7 +1919,7 @@ bool Game::autoWalkPastCurrentRoute()
 		return false; // not on the path we sent any more
 
 	// A path that stops short of the destination (the longest one we send) always has more to come
-	bool pathReachesDestination = (points.back() == m_autoWalkDestination);
+	bool pathReachesDestination = (points.back() == m_autoWalkDestination || m_routeStopsBeside);
 	size_t routeStart = 0;
 	while(routeStart + 1 < points.size())
 	{
@@ -2032,7 +2054,9 @@ void Game::checkLocalCreatureMovement()
 	Position& pos = player->getCurrentPosition();
 	if((m_limitWalkDestination.x == 0xFFFF && m_autoWalkDestination.x != 0xFFFF) || (m_limitWalkDestination.x != 0xFFFF && pos == m_limitWalkDestination))
 	{
-		if(pos == m_autoWalkDestination)
+		// Arrived, or beside a blocked destination at the end of a route that stops there (the
+		// original drops the destination with that route; a new search would step into the square)
+		if(pos == m_autoWalkDestination || (m_routeStopsBeside && pos == m_limitWalkDestination))
 		{
 			m_autoWalkDestination.x = 0xFFFF;
 			m_limitWalkDestination.x = 0xFFFF;

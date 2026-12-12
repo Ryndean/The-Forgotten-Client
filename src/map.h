@@ -92,7 +92,9 @@ class Map
 		void removeMagicEffects(Uint8 posZ);
 		void removeMagicEffects(const Position& position, Uint16 effectId);
 
-		PathFind findPath(std::vector<Direction>& directions, const Position& startPos, const Position& endPos);
+		// mustReach = false (a minimap click): a blocked destination is not refused, the route stops on the
+		// square beside it and stopsBeside is set
+		PathFind findPath(std::vector<Direction>& directions, const Position& startPos, const Position& endPos, bool mustReach = true, bool* stopsBeside = NULL);
 		Tile* findTile(Sint32 x, Sint32 y, iRect& gameWindow, Sint32 scaledSize, float scale, Creature*& topCreature, bool multifloor);
 
 		Creature* getLocalCreature() {return m_localCreature;}

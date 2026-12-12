@@ -380,7 +380,7 @@ void GUI_Minimap::onLMouseUp(Sint32 x, Sint32 y)
 	{
 		MapMark* mapMark;
 		Position autoWalkPosition = g_automap.getMapDetail(x - m_tRect.x1, y - m_tRect.y1, m_tRect.x2, m_tRect.y2, mapMark);
-		g_game.startAutoWalk(autoWalkPosition);
+		g_game.startAutoWalk(autoWalkPosition, true, false); // may end beside a blocked square, as in the original
 	}
 }
 

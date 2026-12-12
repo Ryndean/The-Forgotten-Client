@@ -853,9 +853,12 @@ void Map::removeMagicEffects(const Position& position, Uint16 effectId)
 	}
 }
 
-PathFind Map::findPath(std::vector<Direction>& directions, const Position& startPos, const Position& endPos)
+PathFind Map::findPath(std::vector<Direction>& directions, const Position& startPos, const Position& endPos, bool mustReach, bool* stopsBeside)
 {
 	directions.clear();
+	if(stopsBeside)
+		*stopsBeside = false;
+
 	if(startPos == endPos)
 		return PathFind_ReturnSamePosition;
 	
@@ -864,16 +867,21 @@ PathFind Map::findPath(std::vector<Direction>& directions, const Position& start
 	else if(startPos.z > endPos.z)
 		return PathFind_ReturnFirstGoUpStairs;
 
-	Tile* endTile = getTile(endPos);
-	if(endTile)
+	// A walk that doesn't have to reach its square (a minimap click) isn't refused here: like the
+	// original, its route ends beside a blocked destination (see below)
+	if(mustReach)
 	{
-		if(!endTile->isWalkable())
-			return PathFind_ReturnImpossible;
-	}
-	else
-	{
-		if(g_automap.getSpeed(endPos) == 0)
-			return PathFind_ReturnImpossible;
+		Tile* endTile = getTile(endPos);
+		if(endTile)
+		{
+			if(!endTile->isWalkable())
+				return PathFind_ReturnImpossible;
+		}
+		else
+		{
+			if(g_automap.getSpeed(endPos) == 0)
+				return PathFind_ReturnImpossible;
+		}
 	}
 
 	const Sint32 endX = SDL_static_cast(Sint32, endPos.x) - SDL_static_cast(Sint32, startPos.x);
@@ -1018,6 +1026,7 @@ PathFind Map::findPath(std::vector<Direction>& directions, const Position& start
 	// through unexplored ground that is only guessed from the automap). Directions are stored last
 	// step first.
 	std::vector<Direction> route;
+	bool beside = false;
 	Sint32 currentIndex = startIndex;
 	while(nodes[currentIndex].parent != -1 && route.size() < nodes.size())
 	{
@@ -1028,9 +1037,24 @@ PathFind Map::findPath(std::vector<Direction>& directions, const Position& start
 		if(!getTile(pos))
 			break;
 
+		// As in the original, a walk that doesn't have to reach its square stops beside it when the
+		// square is blocked: a wall, or a creature on it now or when it was last seen
+		if(!mustReach && from.parent == endIndex && to.blocked)
+		{
+			beside = true;
+			break;
+		}
+
 		route.push_back(getStepDirection(to.x - from.x, to.y - from.y));
 		currentIndex = from.parent;
 	}
+	if(stopsBeside)
+		*stopsBeside = beside;
+
+	// Already beside it: nothing to do, and like the original no message
+	if(beside && route.empty())
+		return PathFind_ReturnSamePosition;
+
 	directions.assign(route.rbegin(), route.rend());
 	return PathFind_ReturnSuccessfull;
 }
