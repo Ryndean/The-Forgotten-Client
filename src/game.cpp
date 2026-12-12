@@ -2073,9 +2073,21 @@ void Game::checkLocalCreatureMovement()
 	Direction walkDir = DIRECTION_INVALID;
 	if(!m_autoWalkDirections.empty())
 	{
+		// As in the original 7.72 client, the next step of a route is shown straight away only onto a
+		// square that can be seen to be free: ground to stand on, nothing that can't be walked on (an
+		// item or a creature) and not too high to step up. Otherwise the step is left to the server,
+		// which has the whole route: when it makes the step, checkServerMovement() takes it off the
+		// route; when it can't, its cancel plans the walk again (processWalkCancel). So a creature that
+		// walks into the route no longer gets a slide into its square and back.
 		walkDir = m_autoWalkDirections.back();
-		m_autoWalkDirections.pop_back();
 		topos = pos.translatedToDirection(walkDir);
+		Tile* toTile = g_map.getTile(topos);
+		Tile* fromTile = g_map.getTile(pos);
+		bool heightBlocked = fromTile && toTile && (fromTile->getHeightCount() - toTile->getHeightCount() < -1);
+		if(!toTile || !toTile->isWalkable() || heightBlocked)
+			return;
+
+		m_autoWalkDirections.pop_back();
 		prewalk = true;
 	}
 	else if(m_playerCurrentDir != DIRECTION_INVALID)
