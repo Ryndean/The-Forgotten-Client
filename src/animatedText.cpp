@@ -25,13 +25,12 @@
 extern Engine g_engine;
 extern Uint32 g_frameTime;
 
-AnimatedText::AnimatedText(const Position& pos, Uint8 color, Sint32 additionalOffset, const std::string& text)
+AnimatedText::AnimatedText(const Position& pos, Uint8 color, const std::string& text)
 {
 	setText(text);
 	m_position = pos;
 
 	m_startTime = g_frameTime;
-	m_additionalOffset = additionalOffset;
 
 	m_color = color;
 	colorFrom8bit(m_color, m_red, m_green, m_blue);
@@ -45,76 +44,20 @@ bool AnimatedText::canBeDeleted()
 		return false;
 }
 
-bool AnimatedText::merge(Uint8 color, const std::string& text)
-{
-	if(m_color != color)
-		return false;
-
-	if((g_frameTime - m_startTime) >= (ANIMATEDTEXT_STAY_TIME / 4))
-		return false;
-
-	bool currentDmgNegative = false;
-	bool newDmgNegative = false;
-	Sint32 currentDmg = 0;
-	Sint32 newDmg = 0;
-	for(size_t i = 0, len = text.length(); i < len; ++i)
-	{
-		char character = text[i];
-		if(character == '-')
-			newDmgNegative = true;
-		else if(character >= 48 && character <= 57)
-		{
-			Sint32 v = SDL_static_cast(Sint32, character-'0');
-			newDmg *= 10;
-			newDmg += v;
-		}
-		else
-			return false;
-	}
-	for(size_t i = 0, len = m_text.length(); i < len; ++i)
-	{
-		char character = m_text[i];
-		if(character == '-')
-			currentDmgNegative = true;
-		else if(character >= 48 && character <= 57)
-		{
-			Sint32 v = SDL_static_cast(Sint32, character-'0');
-			currentDmg *= 10;
-			currentDmg += v;
-		}
-		else
-			return false;
-	}
-	if(newDmgNegative)
-		newDmg *= -1;
-	if(currentDmgNegative)
-		currentDmg *= -1;
-	Sint32 len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%d", currentDmg + newDmg);
-	setText(std::string(g_buffer, SDL_static_cast(size_t, len)));
-	return true;
-}
-
-bool AnimatedText::needAdditionalOffset()
-{
-	if((g_frameTime - m_startTime) >= (ANIMATEDTEXT_STAY_TIME / 4))
-		return false;
-
-	return true;
-}
-
 void AnimatedText::setText(const std::string text)
 {
 	m_text = std::move(text);
 	m_cachedHalfTextSize = g_engine.calculateFontWidth(CLIENT_FONT_OUTLINED, m_text) / 2;
 }
 
-void AnimatedText::render(Sint32 posX, Sint32 posY, Sint32 boundLeft, Sint32 boundTop, Sint32 boundRight, Sint32 boundBottom)
+void AnimatedText::render(Sint32 posX, Sint32 posY, float scale, Sint32 elevation, Sint32 boundLeft, Sint32 boundTop, Sint32 boundRight, Sint32 boundBottom)
 {
-	static const Uint32 tf = ANIMATEDTEXT_STAY_TIME;
-
-	Uint32 t = (g_frameTime - m_startTime);
-	posY -= (-8 + (48 * t) / tf);
-	posY += m_additionalOffset;
+	// As in the original 7.72 client: the number starts centred on its square, raised by what lies on
+	// the square, and climbs 2 pixels every 100 ms for its second on screen. posX is the square's
+	// centre and posY its top edge, both already scaled; the offsets here are in map pixels.
+	Sint32 phase = UTIL_min<Sint32>(9, SDL_static_cast(Sint32, (g_frameTime - m_startTime) / 100));
+	posX -= SDL_static_cast(Sint32, elevation * scale);
+	posY -= SDL_static_cast(Sint32, (elevation + (2 * phase)) * scale);
 	if(posX - SDL_static_cast(Sint32, m_cachedHalfTextSize + 1) <= boundLeft)
 		posX = boundLeft + m_cachedHalfTextSize + 1;
 	if(posY <= boundTop)
