@@ -247,6 +247,7 @@ void Creature::update()
 	if(m_updateTime != g_frameTime)
 	{
 		m_updateTime = g_frameTime;
+		updateSkull();
 		if(m_walking)
 		{
 			float walkTicks = (m_walkTime * 0.03125f);
@@ -631,6 +632,7 @@ void Creature::renderInformations(Sint32 posX, Sint32 posY, Sint32 drawX, Sint32
 
 void Creature::renderOnBattle(Sint32 posX, Sint32 posY, bool renderManaBar)
 {
+	updateSkull();
 	if(m_lookType == 0 && m_lookTypeEx == 0)
 		return; //invisible - shouldn't be identifiable via the battle window either
 
@@ -955,8 +957,27 @@ void Creature::setSpeed(Uint16 speed)
 	}
 }
 
-void Creature::setSkull(Uint8 skull)
+void Creature::updateSkull()
 {
+	if(m_skullRemovalSet != 0)
+	{
+		time_t now = time(NULL);
+		if(now > m_skullRemovalSet + 4 || now < m_skullRemovalSet)
+			setSkull(SKULL_NONE);
+	}
+}
+
+void Creature::setSkull(Uint8 skull, bool delayRemoval)
+{
+	// As in the original 7.72 client, a skull update that takes the skull away leaves it on for another
+	// 4-5 seconds (see updateSkull()); a new skull, or the creature's full description, applies at once
+	if(delayRemoval && skull == SKULL_NONE && m_skull != SKULL_NONE)
+	{
+		m_skullRemovalSet = time(NULL);
+		return;
+	}
+
+	m_skullRemovalSet = 0;
 	m_skull = skull;
 	switch(skull)
 	{

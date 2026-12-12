@@ -79,7 +79,8 @@ class Creature : public Thing
 		void setOutfit(Uint16 lookType, Uint16 lookTypeEx, Uint8 lookHead, Uint8 lookBody, Uint8 lookLegs, Uint8 lookFeet, Uint8 lookAddons, Uint16 lookMount);
 		void setSpeed(Uint16 speed);
 		SDL_INLINE void setHelpers(Uint16 helpers) {m_helpers = helpers;}
-		void setSkull(Uint8 skull);
+		void setSkull(Uint8 skull, bool delayRemoval = false);
+		void updateSkull();
 		void setShield(Uint8 shield);
 		SDL_INLINE void setUnpassable(bool unpassable) {m_unpassable = unpassable;}
 		SDL_INLINE void setLight(Uint16 light[2]) {m_light[0] = light[0]; m_light[1] = light[1];}
@@ -190,6 +191,7 @@ class Creature : public Thing
 		Uint8 m_lookAddons = 0;
 		Uint8 m_health = 100;
 		Uint8 m_skull = SKULL_NONE;
+		time_t m_skullRemovalSet = 0; // when a skull update said to take the shown skull away, 0 none
 		Uint8 m_shield = SHIELD_NONE;
 		Uint8 m_emblem = GUILDEMBLEM_NONE;
 		Uint8 m_type = CREATURETYPE_NPC;

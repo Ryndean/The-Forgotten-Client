@@ -1808,7 +1808,7 @@ void ProtocolGame::parseCreatureSkull(InputMessage& msg)
 	Uint8 skull = msg.getU8();
 	Creature* creature = g_map.getCreatureById(creatureId);
 	if(creature)
-		creature->setSkull(skull);
+		creature->setSkull(skull, true);
 	else
 	{
 		Sint32 len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%s(ID: %u).", "[ProtocolGame::parseCreatureSkull] Creature not found", creatureId);
