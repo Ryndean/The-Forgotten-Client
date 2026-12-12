@@ -1257,22 +1257,30 @@ Sint32 Creature::getOffsetY(bool checkPreWalk)
 
 Sint32 Creature::getStepDuration(Sint32 groundSpeed, bool ignoreDiagonal)
 {
-	Sint32 speed = SDL_static_cast(Sint32, m_speed);
-	speed = (speed < 1 ? 1 : speed);//Make sure we don't get div by 0 exception
+	const Sint32 speed = SDL_static_cast(Sint32, m_speed);
+	const bool diagonal = (!ignoreDiagonal && (m_walkDirection & DIRECTION_DIAGONAL_MASK) != 0);
+	const bool newSpeedLaw = g_game.hasGameFeature(GAME_FEATURE_NEWSPEED_LAW);
+
+	// As in the original 7.72 client, the wait after a diagonal step is three times the ground's
+	// time worked out in one go, not rounded to the server beat (the server rounds it up and holds a
+	// step that comes a moment early until then; the slide itself takes a straight step's time). A
+	// creature without speed takes a second per step.
+	if(diagonal && !newSpeedLaw)
+		return (speed < 1 ? 1000 : (3000 * groundSpeed) / speed);
 
 	// Deliberately no 0->150 groundSpeed fallback (see Tile::getGroundSpeed): the step duration
 	// must mirror the server's own formula exactly or the walk animation drifts from the server's
 	// actual step timing. Div-by-zero guards below are kept.
 	Sint32 interval = 1000 * groundSpeed;
-	if(g_game.hasGameFeature(GAME_FEATURE_NEWSPEED_LAW))
+	if(newSpeedLaw)
 		interval /= (m_cacheFormulatedSpeed > 0 ? m_cacheFormulatedSpeed : 1);
 	else
-		interval /= speed;
+		interval = (speed < 1 ? 1000 : interval / speed);
 
 	Sint32 serverBeat = SDL_static_cast(Sint32, g_game.getServerBeat());
 	serverBeat = (serverBeat < 1 ? 1 : serverBeat);
 	interval = ((interval + serverBeat - 1) / serverBeat) * serverBeat;
-	if(!ignoreDiagonal && (m_walkDirection & DIRECTION_DIAGONAL_MASK) != 0)
+	if(diagonal)
 		interval *= 3;
 
 	return interval;
