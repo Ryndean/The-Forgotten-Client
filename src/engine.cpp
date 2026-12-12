@@ -3528,8 +3528,25 @@ void Engine::setConsoleHeight(Sint32 height)
 	recalculateGameWindow();
 }
 
+void Engine::updateTextInput()
+{
+	// While chat input is off in game (WASD walking) the typed text goes nowhere (see onTextInput), so
+	// tell the system we are not a text field. Otherwise an input method keeps watching the letter
+	// keys: KDE Plasma's press-and-hold accent popup (Plasma 6.7, on by default in Fedora) swallowed
+	// held A, S and D.
+	bool wantTextInput = (m_showLogger || m_actWindow != NULL || !m_ingame || m_chatInputEnabled);
+	if(wantTextInput != (SDL_IsTextInputActive() == SDL_TRUE))
+	{
+		if(wantTextInput)
+			SDL_StartTextInput();
+		else
+			SDL_StopTextInput();
+	}
+}
+
 void Engine::update()
 {
+	updateTextInput();
 	if(m_ingame)
 	{
 		g_map.update();

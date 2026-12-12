@@ -142,6 +142,7 @@ class Engine
 		void onRMouseUp(Sint32 x, Sint32 y);
 		void onWheel(Sint32 x, Sint32 y, bool wheelUP);
 		void onTextInput(const char* textInput);
+		void updateTextInput();
 
 		void windowResize(Sint32 width, Sint32 height);
 		void windowMoved(Sint32 x, Sint32 y);
