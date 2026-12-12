@@ -114,7 +114,8 @@ class Map
 		void render();
 		void renderInformations(Sint32 px, Sint32 py, Sint32 pw, Sint32 ph, float scale, Sint32 scaledSize);
 
-		void addOnscreenText(OnscreenMessages position, MessageMode mode, const std::string& text);
+		// timedLength: the length the time on screen goes by, when text has more than the message (a name)
+		void addOnscreenText(OnscreenMessages position, MessageMode mode, const std::string& text, size_t timedLength = std::string::npos);
 		void addAnimatedText(const Position& position, Uint8 color, const std::string& text);
 		void addStaticText(const Position& position, const std::string& name, MessageMode mode, const std::string& text);
 		void changeMap(Direction direction);

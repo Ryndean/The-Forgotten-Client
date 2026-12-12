@@ -119,9 +119,11 @@ const Uint32 CREATURE_SHIELD_BLINK_TICKS = 300;
 //Animatedtexts control variables
 const Uint32 ANIMATEDTEXT_STAY_TIME = 1000;
 
-//Statictexts control variables
-const Uint32 STATICTEXT_PER_CHAR_STAY_DURATION = 60;
-const Uint32 STATICTEXT_MINIMUM_STAY_DURATION = 3000;
+//Statictexts and onscreen messages control variables
+//How long a text stays, as in the original 7.72 client: 3 seconds plus 100 ms for every two characters.
+//The red and white messages in the middle of the screen stay twice that, the status line under it 5 seconds.
+SDL_FORCE_INLINE Uint32 TEXT_STAY_DURATION(size_t length) {return SDL_static_cast(Uint32, (length / 2) + 30) * 100;}
+const Uint32 STATUSTEXT_STAY_DURATION = 5000;
 
 //Chat control variables
 const size_t CHAT_MAXIMUM_MESSAGE_HISTORY = 500;

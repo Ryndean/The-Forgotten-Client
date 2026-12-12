@@ -517,7 +517,9 @@ void Game::processTextMessage(MessageMode mode, const std::string& text, Uint32 
 		break;
 		case MessageWarning:
 		{
-			g_map.addOnscreenText(ONSCREEN_MESSAGE_CENTER_HIGH, mode, text);
+			// Red messages share the queue below the middle of the screen with the white ones and the
+			// gamemasters', as in the original client; only green messages are shown above it
+			g_map.addOnscreenText(ONSCREEN_MESSAGE_CENTER_LOW, mode, text);
 			g_chat.addChannelMessage(CHANNEL_ID_SERVERLOG, mode, 0, "", 0, text, time(NULL));
 		}
 		break;
@@ -851,7 +853,7 @@ void Game::processTalk(const std::string& name, Uint32 statementId, Uint16 playe
 			if(UTIL_onWhiteList(name) || (!g_engine.getIgnorePrivateMessages() && !UTIL_onBlackList(name)))
 			{
 				if(g_engine.hasShowPrivateMessages())
-					g_map.addOnscreenText(ONSCREEN_MESSAGE_TOP, mode, name + ":\n" + text);
+					g_map.addOnscreenText(ONSCREEN_MESSAGE_TOP, mode, name + ":\n" + text, text.length());
 
 				Channel* privateChannel = g_chat.getPrivateChannel(name);
 				if(privateChannel)
@@ -865,13 +867,14 @@ void Game::processTalk(const std::string& name, Uint32 statementId, Uint16 playe
 		break;
 		case MessageGamemasterBroadcast:
 		{
-			g_map.addOnscreenText(ONSCREEN_MESSAGE_CENTER_LOW, mode, name + ":\n" + text);
+			g_map.addOnscreenText(ONSCREEN_MESSAGE_CENTER_LOW, mode, name + ":\n" + text, text.length());
 			g_chat.addChannelMessage(CHANNEL_ID_SERVERLOG, mode, statementId, name, playerLevel, text, time(NULL));
 		}
 		break;
 		case MessageGamemasterPrivateFrom:
 		{
-			g_map.addOnscreenText(ONSCREEN_MESSAGE_TOP, mode, name + ":\n" + text);
+			// shown in the middle with the gamemasters' broadcasts, as in the original client
+			g_map.addOnscreenText(ONSCREEN_MESSAGE_CENTER_LOW, mode, name + ":\n" + text, text.length());
 			Channel* privateChannel = g_chat.getPrivateChannel(name);
 			if(privateChannel)
 				g_chat.addChannelMessage(privateChannel->channelId, mode, statementId, name, playerLevel, text, time(NULL));

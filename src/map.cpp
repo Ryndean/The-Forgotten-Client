@@ -634,9 +634,9 @@ void Map::renderInformations(Sint32 px, Sint32 py, Sint32 pw, Sint32 ph, float s
 	UTIL_refreshBattleWindow();
 }
 
-void Map::addOnscreenText(OnscreenMessages position, MessageMode mode, const std::string& text)
+void Map::addOnscreenText(OnscreenMessages position, MessageMode mode, const std::string& text, size_t timedLength)
 {
-	m_onscreenMessages[position].addMessage(mode, text);
+	m_onscreenMessages[position].addMessage(mode, text, (timedLength == std::string::npos ? text.length() : timedLength));
 }
 
 void Map::addAnimatedText(const Position& position, Uint8 color, const std::string& text)

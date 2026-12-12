@@ -38,9 +38,8 @@ void StaticText::addMessage(const std::string& name, MessageMode mode, std::stri
 	else if(m_messages.size() >= 10)
 		m_messages.erase(m_messages.begin());
 
-	Uint32 time = UTIL_max<Uint32>(STATICTEXT_PER_CHAR_STAY_DURATION * SDL_static_cast(Uint32, text.length()), STATICTEXT_MINIMUM_STAY_DURATION);
-	if(mode == MessageYell || mode == MessageMonsterYell || mode == MessageBarkLoud)
-		time *= 2;
+	// Yells stay as long as anything else said, as in the original client
+	Uint32 time = TEXT_STAY_DURATION(text.length());
 
 	StaticTextMessage newMessage;
 	newMessage.m_message = std::move(text);

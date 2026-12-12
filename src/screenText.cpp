@@ -25,9 +25,31 @@
 extern Engine g_engine;
 extern Uint32 g_frameTime;
 
-void ScreenText::addMessage(MessageMode mode, std::string text)
+void ScreenText::addMessage(MessageMode mode, std::string text, size_t timedLength)
 {
-	if(m_messages.size() >= SDL_static_cast(size_t, (m_screenPosition == ONSCREEN_MESSAGE_TOP ? 10 : 1)))
+	// As in the original 7.72 client: the status line under the map shows the latest message for 5
+	// seconds, and a green message replaces the one shown. The red and white messages in the middle
+	// (and the gamemasters') queue up, as do private messages at the top: one is shown at a time, for
+	// 3 seconds plus 100 ms every two characters, twice that for red and white ones, and a message
+	// that had to wait is shown for half its time. Up to 10 wait; when more come, the oldest goes.
+	Uint32 stayDuration;
+	if(m_screenPosition == ONSCREEN_MESSAGE_BOTTOM)
+		stayDuration = STATUSTEXT_STAY_DURATION;
+	else
+	{
+		stayDuration = TEXT_STAY_DURATION(timedLength);
+		if(mode == MessageWarning || mode == MessageGame || mode == MessageReport || mode == MessageThankyou)
+			stayDuration *= 2;
+	}
+
+	size_t maxMessages = 1;
+	if(m_screenPosition == ONSCREEN_MESSAGE_TOP || m_screenPosition == ONSCREEN_MESSAGE_CENTER_LOW)
+		maxMessages = 10;
+
+	if(maxMessages > 1 && !m_messages.empty())
+		stayDuration /= 2;
+
+	if(m_messages.size() >= maxMessages)
 	{
 		m_dirty = true;
 		m_messages.erase(m_messages.begin());
@@ -35,10 +57,6 @@ void ScreenText::addMessage(MessageMode mode, std::string text)
 		if(!m_messages.empty())
 			m_messages.front().m_endTime = g_frameTime + m_messages.front().m_stayDuration;
 	}
-
-	// The stay duration has to be computed before the text is moved: text.length() after std::move is
-	// always 0, so every message only got STATICTEXT_MINIMUM_STAY_DURATION regardless of its length
-	const Uint32 stayDuration = UTIL_max<Uint32>(STATICTEXT_PER_CHAR_STAY_DURATION * SDL_static_cast(Uint32, text.length()), STATICTEXT_MINIMUM_STAY_DURATION);
 
 	// A queued message's time only starts once it is on screen. Computing it when the message was added gave every
 	// message added after the top queue overflowed an end time counted from now, so it had usually expired before

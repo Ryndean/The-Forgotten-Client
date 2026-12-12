@@ -52,7 +52,7 @@ class ScreenText
 		ScreenText(ScreenText&&) = delete;
 		ScreenText& operator=(ScreenText&&) = delete;
 		
-		void addMessage(MessageMode mode, std::string text);
+		void addMessage(MessageMode mode, std::string text, size_t timedLength);
 		void composeText();
 
 		bool update();
