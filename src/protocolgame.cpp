@@ -773,11 +773,10 @@ void ProtocolGame::parseTileAddThing(InputMessage& msg)
 	else
 		tile->insertThing(thing, SDL_static_cast(Uint32, stackPos));
 
+	// the automap is rewritten for creatures too (see Tile::getMinimapSpeed)
+	updateMinimapTile(pos, tile);
 	if(!thing->isCreature())
-	{
-		updateMinimapTile(pos, tile);
 		g_map.needUpdateCache();
-	}
 }
 
 void ProtocolGame::parseTileTransformThing(InputMessage& msg)
@@ -876,6 +875,7 @@ void ProtocolGame::parseTileRemoveThing(InputMessage& msg)
 				g_logger.addLog(LOG_CATEGORY_ERROR, std::string(g_buffer, SDL_static_cast(size_t, len)));
 				return;
 			}
+			updateMinimapTile(pos, tile);
 		}
 		else
 		{
@@ -912,11 +912,11 @@ void ProtocolGame::parseTileRemoveThing(InputMessage& msg)
 			g_logger.addLog(LOG_CATEGORY_ERROR, std::string(g_buffer, SDL_static_cast(size_t, len)));
 			return;
 		}
+		// the automap is rewritten for creatures too: a monster that died or walked out of sight no longer
+		// blocks it (see Tile::getMinimapSpeed)
+		updateMinimapTile(pos, tile);
 		if(!creature)
-		{
-			updateMinimapTile(pos, tile);
 			g_map.needUpdateCache();
-		}
 	}
 
 	if(g_game.hasGameFeature(GAME_FEATURE_UPDATE_TILE) && tile->getThingCount() >= 9)
@@ -994,7 +994,12 @@ void ProtocolGame::parseTileMoveCreature(InputMessage& msg)
 		return;
 
 	creature->move(fromPos, toPos, oldTile, newTile);
-	
+
+	// Both squares change on the automap, as in the original client (the map only moves to a new
+	// floor with the floor change that follows, so the square left is still on the current floor)
+	updateMinimapTile(fromPos, oldTile);
+	updateMinimapTile(toPos, newTile);
+
 	SortMethods sortMethod = g_engine.getBattleSortMethod();
 	if(sortMethod == Sort_Ascending_Distance || sortMethod == Sort_Descending_Distance)
 		UTIL_sortBattleWindow();

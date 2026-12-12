@@ -1019,15 +1019,19 @@ Uint16 Tile::getGroundSpeed()
 
 Uint16 Tile::getMinimapSpeed()
 {
-	// Only the ground and the items decide whether the automap keeps a tile walkable. Creatures move
-	// on, but the automap only rewrites a tile when its items change or it comes into view again, so
-	// counting them saved every tile a monster - or the player, arriving on a floor - stood on as
-	// blocked. Minimap clicks that had to path through such a tile out of view then said "There is
-	// no way." (or "Sorry, not possible." on it) about places just walked through.
-	if(!isWalkable(false))
+	// As in the original client: a square is blocked while anything on it is in the way, a creature
+	// too, or an item that keeps routes off it (a field, for example); otherwise it keeps its ground
+	// speed, at most 250 (it is stored in a byte; 0 means blocked). The automap rewrites a square on
+	// every change to it in view, a creature arriving, leaving, dying or moving included, so a creature
+	// only stays on it when it was still there as the square went out of view: a monster last seen in
+	// a narrow corridor blocks routes through it until the corridor is seen again. (Creatures used to
+	// be counted without those rewrites: our server drops a corpse before it removes the dead monster,
+	// so every kill spot was saved as blocked and minimap clicks back through it said "There is no
+	// way.")
+	if(!isWalkable(false) || !m_creatures.empty() || !isPathable())
 		return 0;
 
-	return getGroundSpeed();
+	return UTIL_min<Uint16>(250, getGroundSpeed());
 }
 
 Uint16 Tile::getMinimapColor()
