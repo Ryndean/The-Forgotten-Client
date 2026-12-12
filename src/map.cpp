@@ -38,71 +38,14 @@ extern Engine g_engine;
 extern LightSystem g_light;
 extern Uint32 g_frameTime;
 
-AStarNodes::AStarNodes(const Position& startPos) : openNodes(MAX_NODES_COMPLEXITY)
+static Direction getStepDirection(Sint32 dx, Sint32 dy)
 {
-	nodesTable.resize(MAX_NODES_GRIDSIZE, -1);
-	nodes = SDL_reinterpret_cast(AStarNode*, SDL_malloc(sizeof(AStarNode) * MAX_NODES_COMPLEXITY));
+	if(dx > 0)
+		return (dy < 0 ? DIRECTION_NORTHEAST : (dy > 0 ? DIRECTION_SOUTHEAST : DIRECTION_EAST));
+	else if(dx < 0)
+		return (dy < 0 ? DIRECTION_NORTHWEST : (dy > 0 ? DIRECTION_SOUTHWEST : DIRECTION_WEST));
 
-	curNode = 1;
-
-	AStarNode& startNode = nodes[0];
-	startNode.parent = NULL;
-	startNode.x = startPos.x;
-	startNode.y = startPos.y;
-	startNode.f = 0;
-	startNode.g = 0;
-	startNode.closedNode = false;
-	nodesTable[(127 * 256) + 127] = 0;
-	openNodes.emplace(0, 0);
-}
-
-AStarNodes::~AStarNodes()
-{
-	SDL_free(nodes);
-}
-
-bool AStarNodes::createOpenNode(AStarNode* parent, Sint32 f, Uint32 xy, Sint32 Sx, Sint32 Sy, const Position& targetPos, const Position& pos)
-{
-	if(curNode >= MAX_NODES_COMPLEXITY)
-		return false;
-
-	Sint32 retNode = curNode++;
-	const Sint32 Dx = Position::getDistanceX(targetPos, pos);
-	const Sint32 Dy = Position::getDistanceY(targetPos, pos);
-
-	AStarNode& node = nodes[retNode];
-	node.parent = parent;
-	node.x = pos.x;
-	node.y = pos.y;
-	node.f = f;
-	node.g = ((Dx - Sx) << 3) + ((Dy - Sy) << 3) + (((Dx > Dy) ? Dx : Dy) << 3);
-	node.closedNode = false;
-	nodesTable[xy] = retNode;
-	openNodes.emplace((f + node.g), retNode);
-	return true;
-}
-
-AStarNode* AStarNodes::getBestNode()
-{
-	while(!openNodes.empty())
-	{
-		AStarNode* node = &nodes[openNodes.top().second];
-		if(!node->closedNode)
-		{
-			node->closedNode = true;
-			openNodes.pop();
-			return node;
-		}
-
-		openNodes.pop();
-	}
-	return NULL;
-}
-
-AStarNode* AStarNodes::getNodeByPosition(Uint32 xy)
-{
-	Sint32 index = nodesTable[xy];
-	return (index == -1 ? NULL : &nodes[index]);
+	return (dy < 0 ? DIRECTION_NORTH : DIRECTION_SOUTH);
 }
 
 Map::Map()
@@ -933,218 +876,162 @@ PathFind Map::findPath(std::vector<Direction>& directions, const Position& start
 			return PathFind_ReturnImpossible;
 	}
 
-	static const Sint32 dirNeighbors[8][5][2] = {
-		{{-1, 0},{0,  1},{ 1,  0},{ 1,  1},{-1,  1}},
-		{{-1, 0},{0,  1},{ 0, -1},{-1, -1},{-1,  1}},
-		{{-1, 0},{1,  0},{ 0, -1},{-1, -1},{ 1, -1}},
-		{{ 0, 1},{1,  0},{ 0, -1},{ 1, -1},{ 1,  1}},
-		{{ 1, 0},{0, -1},{-1, -1},{ 1, -1},{ 1,  1}},
-		{{-1, 0},{0, -1},{-1, -1},{ 1, -1},{-1,  1}},
-		{{ 0, 1},{1,  0},{ 1, -1},{ 1,  1},{-1,  1}},
-		{{-1, 0},{0,  1},{-1, -1},{ 1,  1},{-1,  1}}
-	};
-	static const Sint32 allNeighbors[8][2] = {
-		{-1, 0},{0, 1},{1, 0},{0, -1},{-1, -1},{1, -1},{1, 1},{-1, 1}
-	};
-
-	Position pos = startPos;
-
-	const Sint32 Sx = Position::getDistanceX(endPos, startPos);
-	const Sint32 Sy = Position::getDistanceY(endPos, startPos);
-	if(Sx > 127 || Sy > 127)
+	const Sint32 endX = SDL_static_cast(Sint32, endPos.x) - SDL_static_cast(Sint32, startPos.x);
+	const Sint32 endY = SDL_static_cast(Sint32, endPos.y) - SDL_static_cast(Sint32, startPos.y);
+	if(std::abs(endX) > PATHFIND_MAX_DISTANCE || std::abs(endY) > PATHFIND_MAX_DISTANCE)
 		return PathFind_ReturnTooFar;
 
-	AutomapArea* areas[4];
-	areas[0] = g_automap.getArea(startPos.x - 127, startPos.y - 127, startPos.z);
-	areas[1] = g_automap.getArea(startPos.x - 127, startPos.y + 127, startPos.z);
-	areas[2] = g_automap.getArea(startPos.x + 127, startPos.y - 127, startPos.z);
-	areas[3] = g_automap.getArea(startPos.x + 127, startPos.y + 127, startPos.z);
-
-	Sint32 startX = startPos.x - 127;
-	Sint32 startY = startPos.y - 127;
-	Uint16 areaX = areas[0]->getBasePosition().x + 256;
-	Uint16 areaY = areas[0]->getBasePosition().y + 256;
-
-	AStarNodes nodes(startPos);
-	AStarNode* found = NULL;
-	do
+	// A square beside the start (not diagonally) is stepped to without a search
+	if(std::abs(endX) + std::abs(endY) == 1)
 	{
-		AStarNode* n = nodes.getBestNode();
-		if(!n)
-		{
-			if(found)
-				break;
-			return PathFind_ReturnNoWay;
-		}
-		
-		const Sint32 x = n->x;
-		const Sint32 y = n->y;
-		if(((n->x ^ endPos.x) | (n->y ^ endPos.y)) == 0 && (!found || n->f < found->f))
-			found = n;
+		directions.push_back(getStepDirection(endX, endY));
+		return PathFind_ReturnSuccessfull;
+	}
 
-		if(found && n->f >= found->f)
+	// The route search of the original 7.72 client. Every square within 110 of the start gets a cost,
+	// its ground speed (at most 250), or is blocked. Squares in view come from the map: blocked when
+	// not walkable, when a creature stands there or when an item keeps routes off it (a field, for
+	// example); the others come from the automap (squares never seen cost 250). The search runs
+	// backwards, from the destination to the start, always going on from the queued square with the
+	// lowest estimate. Stepping onto a square costs its cost, three times that diagonally, as on the
+	// server; the estimate adds the cheapest square's cost for every square between it and the start.
+	static std::vector<PathNode> nodes(PATHFIND_GRID_SIZE * PATHFIND_GRID_SIZE);
+	const Sint32 radius = PATHFIND_GRID_RADIUS;
+	auto nodeIndex = [radius](Sint32 x, Sint32 y) -> Sint32 {return ((y + radius) * PATHFIND_GRID_SIZE) + (x + radius);};
+
+	Position pos = startPos;
+	Sint32 minCost = SDL_MAX_SINT32;
+	for(Sint32 y = -radius; y <= radius; ++y)
+	{
+		for(Sint32 x = -radius; x <= radius; ++x)
+		{
+			PathNode& node = nodes[nodeIndex(x, y)];
+			node.x = x;
+			node.y = y;
+			node.g = SDL_MAX_SINT32;
+			node.f = SDL_MAX_SINT32;
+			node.parent = -1;
+			node.next = -1;
+			node.open = false;
+			if(std::abs(x) == radius || std::abs(y) == radius)
+			{
+				node.blocked = true;
+				node.cost = 255;
+				continue;
+			}
+
+			pos.x = SDL_static_cast(Uint16, SDL_static_cast(Sint32, startPos.x) + x);
+			pos.y = SDL_static_cast(Uint16, SDL_static_cast(Sint32, startPos.y) + y);
+			Tile* tile = getTile(pos);
+			if(tile)
+			{
+				node.blocked = (!tile->isWalkable() || tile->getTopCreature() || !tile->isPathable());
+				node.cost = (node.blocked ? 255 : UTIL_min<Sint32>(250, SDL_static_cast(Sint32, tile->getGroundSpeed())));
+			}
+			else
+			{
+				Sint32 speed = SDL_static_cast(Sint32, g_automap.getSpeed(pos));
+				node.blocked = (speed == 0);
+				node.cost = (node.blocked ? 255 : UTIL_min<Sint32>(250, speed));
+			}
+			minCost = UTIL_min<Sint32>(minCost, node.cost);
+		}
+	}
+
+	const Sint32 startIndex = nodeIndex(0, 0);
+	const Sint32 endIndex = nodeIndex(endX, endY);
+	nodes[endIndex].g = 0;
+	nodes[endIndex].open = true;
+	Sint32 openHead = endIndex;
+	while(openHead != -1)
+	{
+		const Sint32 currentIndex = openHead;
+		PathNode& current = nodes[currentIndex];
+		openHead = current.next;
+		current.open = false;
+
+		// Nothing left in the queue can make the route from the start any cheaper
+		const Sint32 base = current.g + current.cost;
+		if(nodes[startIndex].g <= base)
 			break;
 
-		Uint32 dirCount;
-		const Sint32* neighbors;
-		if(n->parent)
+		for(Sint32 dx = -1; dx <= 1; ++dx)
 		{
-			const Sint32 offset_x = n->parent->x - x;
-			const Sint32 offset_y = n->parent->y - y;
-			if(offset_y == 0)
+			for(Sint32 dy = -1; dy <= 1; ++dy)
 			{
-				if(offset_x == -1)
-					neighbors = *dirNeighbors[DIRECTION_WEST];
-				else
-					neighbors = *dirNeighbors[DIRECTION_EAST];
-			}
-			else if(offset_x == 0)
-			{
-				if(offset_y == -1)
-					neighbors = *dirNeighbors[DIRECTION_NORTH];
-				else
-					neighbors = *dirNeighbors[DIRECTION_SOUTH];
-			}
-			else if(offset_y == -1)
-			{
-				if(offset_x == -1)
-					neighbors = *dirNeighbors[DIRECTION_NORTHWEST];
-				else
-					neighbors = *dirNeighbors[DIRECTION_NORTHEAST];
-			}
-			else if(offset_x == -1)
-				neighbors = *dirNeighbors[DIRECTION_SOUTHWEST];
-			else
-				neighbors = *dirNeighbors[DIRECTION_SOUTHEAST];
-
-			dirCount = 5;
-		}
-		else
-		{
-			dirCount = 8;
-			neighbors = *allNeighbors;
-		}
-
-		const Sint32 f = n->f;
-		Uint32 i = 0;
-		do
-		{
-			Sint32 posX = x + *neighbors++;
-			Sint32 posY = y + *neighbors++;
-			if(SDL_static_cast(Uint32, posX - startX) > 254 || SDL_static_cast(Uint32, posY - startY) > 254)
-				continue;
-
-			pos.x = SDL_static_cast(Uint16, posX);
-			pos.y = SDL_static_cast(Uint16, posY);
-
-			Sint32 speed = 100;
-			endTile = getTile(pos);
-			if(endTile)
-			{
-				if(!endTile->isWalkable() || endTile->getTopCreature() || ((pos.x != endPos.x || pos.y != endPos.y) && !endTile->isPathable()))
+				if(dx == 0 && dy == 0)
 					continue;
 
-				speed = SDL_static_cast(Sint32, endTile->getGroundSpeed());
-			}
-			else
-			{
-				//Not seen tiles should have 250 speed - that's how it working on Tibia
-				//speed = SDL_static_cast(Sint32, areas[(pos.x < areaX ? (pos.y < areaY ? 0 : 1) : (pos.y < areaY ? 2 : 3))]->getSpeed(pos.x, pos.y));
-				speed = SDL_static_cast(Sint32, areas[(pos.x < areaX ? 0 : 2) + (pos.y < areaY ? 0 : 1)]->getSpeed(pos.x, pos.y));
-				if(speed == 0)
-					continue;
-			}
-
-			const Sint32 walkFactor = (((std::abs(n->x - pos.x) + std::abs(n->y - pos.y)) - 1) * MAP_DIAGONALWALKFACTOR) + MAP_NORMALWALKFACTOR;
-			const Sint32 cost = f + (speed * walkFactor);
-
-			const Uint32 posXY = (SDL_static_cast(Uint32, posX - startX) * 256) + SDL_static_cast(Uint32, posY - startY);
-			AStarNode* neighborNode = nodes.getNodeByPosition(posXY);
-			if(neighborNode)
-			{
-				if(neighborNode->f <= cost)
+				const Sint32 neighborIndex = nodeIndex(current.x + dx, current.y + dy);
+				PathNode& neighbor = nodes[neighborIndex];
+				const Sint32 g = ((dx != 0 && dy != 0) ? base + (current.cost * 2) : base);
+				if(g >= neighbor.g)
 					continue;
 
-				neighborNode->f = cost;
-				neighborNode->parent = n;
-				nodes.openNode(neighborNode);
-			}
-			else
-			{
-				if(!nodes.createOpenNode(n, cost, posXY, Sx, Sy, endPos, pos))
+				neighbor.g = g;
+				neighbor.parent = currentIndex;
+				if(neighborIndex == startIndex || neighbor.blocked)
+					continue;
+
+				// Queued again with its new estimate. The original unlinked a square already taken
+				// from the queue as if it were still in it, which could break the queue; here such a
+				// square is simply queued again.
+				if(neighbor.open)
 				{
-					if(found)
-						break;
-					return PathFind_ReturnNoWay;
+					if(openHead == neighborIndex)
+						openHead = neighbor.next;
+					else
+					{
+						Sint32 it = openHead;
+						while(nodes[it].next != neighborIndex)
+							it = nodes[it].next;
+
+						nodes[it].next = neighbor.next;
+					}
 				}
+
+				neighbor.f = ((std::abs(neighbor.x) + std::abs(neighbor.y) - 1) * minCost) + neighbor.cost + g;
+				if(openHead == -1 || neighbor.f <= nodes[openHead].f)
+				{
+					neighbor.next = openHead;
+					openHead = neighborIndex;
+				}
+				else
+				{
+					Sint32 it = openHead;
+					while(nodes[it].next != -1 && nodes[nodes[it].next].f < neighbor.f)
+						it = nodes[it].next;
+
+					neighbor.next = nodes[it].next;
+					nodes[it].next = neighborIndex;
+				}
+				neighbor.open = true;
 			}
-		} while(++i < dirCount);
-	} while(nodes.getNodeSize() < MAX_NODES_COMPLEXITY);
-	if(!found)
+		}
+	}
+	if(nodes[startIndex].g == SDL_MAX_SINT32)
 		return PathFind_ReturnNoWay;
 
-	// Rebuild the route from the end back to the start (so steps are stored last step first). Each
-	// step remembers whether the client knows both of its tiles: a route can lead through unexplored
-	// ground that is only guessed from the automap.
-	std::vector<std::pair<Direction, bool>> steps;
-	Sint32 prevx = endPos.x;
-	Sint32 prevy = endPos.y;
-	bool prevKnown = (getTile(endPos) != NULL);
-	do
+	// The route goes from the start along each square's next square towards the destination. We can
+	// only send the squares we know, and only an unbroken stretch of them from the start: auto-walk
+	// re-paths from the end of the known stretch once more of the map is known (a route can lead
+	// through unexplored ground that is only guessed from the automap). Directions are stored last
+	// step first.
+	std::vector<Direction> route;
+	Sint32 currentIndex = startIndex;
+	while(nodes[currentIndex].parent != -1 && route.size() < nodes.size())
 	{
-		pos.x = found->x;
-		pos.y = found->y;
+		const PathNode& from = nodes[currentIndex];
+		const PathNode& to = nodes[from.parent];
+		pos.x = SDL_static_cast(Uint16, SDL_static_cast(Sint32, startPos.x) + to.x);
+		pos.y = SDL_static_cast(Uint16, SDL_static_cast(Sint32, startPos.y) + to.y);
+		if(!getTile(pos))
+			break;
 
-		Sint32 dx = pos.x - prevx;
-		Sint32 dy = pos.y - prevy;
-
-		prevx = pos.x;
-		prevy = pos.y;
-
-		Direction dir = DIRECTION_INVALID;
-		if(dx == 1)
-		{
-			if(dy == 1)
-				dir = DIRECTION_NORTHWEST;
-			else if(dy == -1)
-				dir = DIRECTION_SOUTHWEST;
-			else
-				dir = DIRECTION_WEST;
-		}
-		else if(dx == -1)
-		{
-			if(dy == 1)
-				dir = DIRECTION_NORTHEAST;
-			else if(dy == -1)
-				dir = DIRECTION_SOUTHEAST;
-			else
-				dir = DIRECTION_EAST;
-		}
-		else if(dy == 1)
-			dir = DIRECTION_NORTH;
-		else if(dy == -1)
-			dir = DIRECTION_SOUTH;
-
-		const bool known = (getTile(pos) != NULL);
-		if(dir != DIRECTION_INVALID)
-			steps.emplace_back(dir, known && prevKnown);
-
-		prevKnown = known;
-		found = found->parent;
-	} while(found);
-
-	// We can only send the tiles we know, and only an unbroken stretch of them from the start: the
-	// old code skipped unknown steps wherever they were, leaving gaps (the auto-walk limit could
-	// even land on the start position, which made startAutoWalk() and checkLocalCreatureMovement()
-	// call each other until the stack overflowed), and it kept the step INTO the first unknown tile,
-	// which auto-walk then walked blindly - into a wall if the guess was wrong. Auto-walk re-paths
-	// from the end of the known stretch once more of the map is known.
-	size_t knownSteps = 0;
-	for(std::vector<std::pair<Direction, bool>>::reverse_iterator it = steps.rbegin(), end = steps.rend(); it != end && it->second; ++it)
-		++knownSteps;
-
-	for(size_t i = steps.size() - knownSteps; i < steps.size(); ++i)
-		directions.push_back(steps[i].first);
+		route.push_back(getStepDirection(to.x - from.x, to.y - from.y));
+		currentIndex = from.parent;
+	}
+	directions.assign(route.rbegin(), route.rend());
 	return PathFind_ReturnSuccessfull;
 }
 

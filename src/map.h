@@ -39,56 +39,22 @@ class Creature;
 
 typedef std::unordered_map<Uint32, Creature*> knownCreatures;
 
-struct AStarNode
+// The route search of the original client (see Map::findPath): a grid of squares around the start,
+// searched backwards from the destination
+static const Sint32 PATHFIND_MAX_DISTANCE = 110;
+static const Sint32 PATHFIND_GRID_RADIUS = PATHFIND_MAX_DISTANCE + 1; // the outermost ring is a wall
+static const Sint32 PATHFIND_GRID_SIZE = (PATHFIND_GRID_RADIUS * 2) + 1;
+
+struct PathNode
 {
-	AStarNode* parent;
-	Sint32 f, g;
-	Uint16 x, y;
-	bool closedNode;
-};
-
-static const Sint32 MAX_NODES_GRIDSIZE = 256 * 256;
-static const Sint32 MAX_NODES_COMPLEXITY = 50000;
-
-static const Sint32 MAP_NORMALWALKFACTOR = 1;
-static const Sint32 MAP_DIAGONALWALKFACTOR = 2;
-
-struct CompareNode : std::binary_function<std::pair<Sint32, Sint32>, std::pair<Sint32, Sint32>, bool> {
-	bool operator()(std::pair<Sint32, Sint32> a, std::pair<Sint32, Sint32> b) const {
-		return b.first < a.first;
-	}
-};
-
-class PQueue_Nodes : public std::priority_queue<std::pair<Sint32, Sint32>, std::vector<std::pair<Sint32, Sint32>>, CompareNode>
-{
-	public: PQueue_Nodes(size_t reserve_size) {this->c.reserve(reserve_size);}
-};
-
-class AStarNodes
-{
-	public:
-		AStarNodes(const Position& startPos);
-		~AStarNodes();
-
-		// non-copyable
-		AStarNodes(const AStarNodes&) = delete;
-		AStarNodes& operator=(const AStarNodes&) = delete;
-
-		// non-moveable
-		AStarNodes(AStarNodes&&) = delete;
-		AStarNodes& operator=(AStarNodes&&) = delete;
-
-		bool createOpenNode(AStarNode* parent, Sint32 f, Uint32 xy, Sint32 Sx, Sint32 Sy, const Position& targetPos, const Position& pos);
-		AStarNode* getBestNode();
-		SDL_INLINE void openNode(AStarNode* node) {node->closedNode = false; openNodes.emplace((node->f + node->g), SDL_static_cast(Sint32, node - nodes));}
-		SDL_INLINE Sint32 getNodeSize() const {return curNode;}
-		AStarNode* getNodeByPosition(Uint32 xy);
-
-	private:
-		PQueue_Nodes openNodes;
-		std::vector<Sint32> nodesTable;
-		AStarNode* nodes;
-		Sint32 curNode;
+	Sint32 x, y; // offset from the start
+	Sint32 cost; // what stepping onto the square costs: its ground speed, at most 250 (255 when blocked)
+	Sint32 g; // cost of the cheapest route found from here to the destination
+	Sint32 f; // g plus the estimate to the start, the open list's order; unset until first queued
+	Sint32 parent; // next square towards the destination, -1 none
+	Sint32 next; // open list link, -1 last
+	bool blocked;
+	bool open;
 };
 
 class Map
