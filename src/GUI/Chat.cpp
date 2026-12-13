@@ -623,6 +623,7 @@ void Chat::addChannelMessage(Uint32 channelId, MessageMode mode, Uint32 statemen
 			blue = 0;
 		}
 		break;
+		case MessageRVRAnswer:
 		case MessageRVRContinue:
 		{
 			red = 240;
@@ -691,9 +692,10 @@ void Chat::addChannelMessage(Uint32 channelId, MessageMode mode, Uint32 statemen
 		case MessageBeyondLast:
 		case MessageRVRChannel:
 		{
-			red = 255;
-			green = 255;
-			blue = 255;
+			//Light grey, as the 7.72 client writes its white messages in the console
+			red = 240;
+			green = 240;
+			blue = 240;
 		}
 		break;
 		case MessageChannelHighlight:
@@ -718,7 +720,6 @@ void Chat::addChannelMessage(Uint32 channelId, MessageMode mode, Uint32 statemen
 		case MessageGamemasterPrivateFrom:
 		case MessageWarning:
 		case MessageRed:
-		case MessageRVRAnswer:
 		case MessageGameHighlight:
 		{
 			red = 250;

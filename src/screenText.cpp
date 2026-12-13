@@ -96,14 +96,22 @@ void ScreenText::composeText()
 		case MessageLogin:
 		case MessageTutorialHint:
 		case MessageBeyondLast:
-		case MessageGame:
-		case MessageReport:
-		case MessageThankyou:
 		case MessageStatus:
 		{
+			//The status line at the bottom is pure white in the 7.72 client
 			m_red = 255;
 			m_green = 255;
 			m_blue = 255;
+		}
+		break;
+		case MessageGame:
+		case MessageReport:
+		case MessageThankyou:
+		{
+			//White messages in the middle of the screen are light grey in the 7.72 client
+			m_red = 240;
+			m_green = 240;
+			m_blue = 240;
 		}
 		break;
 		case MessageLook:
