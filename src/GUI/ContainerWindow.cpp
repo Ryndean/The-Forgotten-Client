@@ -499,9 +499,11 @@ void GUI_ContainerItem::onLMouseUp(Sint32, Sint32)
 {
 	if(g_engine.getAction() == CLIENT_ACTION_MOVEITEM && m_selected)
 	{
+		// Dropped back on its own slot: nothing happens, as in the real client (no Move dialog)
 		Container* container = g_game.findContainer(m_cid);
-		if(container && container->isUnlocked())
-			g_engine.initMove(0xFFFF, (SDL_static_cast(Uint16, m_cid) | 0x40), SDL_static_cast(Uint8, m_index));
+		const Uint16 targetY = (SDL_static_cast(Uint16, m_cid) | 0x40);
+		if(container && container->isUnlocked() && !g_engine.isMoveSource(0xFFFF, targetY, SDL_static_cast(Sint32, m_index)))
+			g_engine.initMove(0xFFFF, targetY, SDL_static_cast(Uint8, m_index));
 
 		g_engine.setAction(CLIENT_ACTION_NONE);
 	}

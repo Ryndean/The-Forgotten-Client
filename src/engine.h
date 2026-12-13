@@ -185,6 +185,7 @@ class Engine
 		void releaseConnection();
 
 		void initMove(Uint16 posX, Uint16 posY, Uint8 posZ);
+		bool isMoveSource(Uint16 posX, Uint16 posY, Sint32 posZ = -1);
 		static void standardThingEvent(Uint32 event, Sint32 status);
 		GUI_ContextMenu* createThingContextMenu(Creature* creature, ItemUI* itemui, Item* item);
 		bool checkMapSquareVisible(Sint32 x, Sint32 y);

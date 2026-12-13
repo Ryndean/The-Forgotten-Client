@@ -4319,6 +4319,15 @@ void Engine::releaseConnection()
 	}
 }
 
+// Is the item being dragged from this place? posZ -1 compares only x and y (an inventory slot)
+bool Engine::isMoveSource(Uint16 posX, Uint16 posY, Sint32 posZ)
+{
+	ClientActionData& actionData = m_actionDataStructure[CLIENT_ACTION_FIRST];
+	if(actionData.posX != posX || actionData.posY != posY)
+		return false;
+	return (posZ < 0 || SDL_static_cast(Sint32, actionData.posZ) == posZ);
+}
+
 void Engine::initMove(Uint16 posX, Uint16 posY, Uint8 posZ)
 {
 	ClientActionData& actionData = g_engine.m_actionDataStructure[CLIENT_ACTION_FIRST];

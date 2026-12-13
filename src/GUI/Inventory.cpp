@@ -692,7 +692,10 @@ void GUI_InventoryItem::onLMouseUp(Sint32, Sint32)
 {
 	if(g_engine.getAction() == CLIENT_ACTION_MOVEITEM && m_selected)
 	{
-		g_engine.initMove(0xFFFF, SDL_static_cast(Uint16, m_slot) + 1, 0);
+		// Dropped back on its own slot: nothing happens, as in the real client (no Move dialog)
+		const Uint16 targetY = SDL_static_cast(Uint16, m_slot) + 1;
+		if(!g_engine.isMoveSource(0xFFFF, targetY))
+			g_engine.initMove(0xFFFF, targetY, 0);
 		g_engine.setAction(CLIENT_ACTION_NONE);
 	}
 }
