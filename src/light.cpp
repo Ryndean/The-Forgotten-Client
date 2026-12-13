@@ -75,8 +75,8 @@ void LightSystem::changeFloor(Uint8 z)
 	blue += SDL_static_cast(Sint32, staticBlue * ambientLight);
 
 	m_lightRed = SDL_static_cast(Uint8, UTIL_min<Sint32>(red, 255));
-	m_lightGreen = SDL_static_cast(Uint8, UTIL_min<Sint32>(red, 255));
-	m_lightBlue = SDL_static_cast(Uint8, UTIL_min<Sint32>(red, 255));
+	m_lightGreen = SDL_static_cast(Uint8, UTIL_min<Sint32>(green, 255));
+	m_lightBlue = SDL_static_cast(Uint8, UTIL_min<Sint32>(blue, 255));
 	m_lightAmbient = g_engine.getAmbientLight();
 }
 
