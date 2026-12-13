@@ -950,9 +950,6 @@ bool Tile::mustHookSouth()
 void Tile::recacheTranslucentLight()
 {
 	m_hasTranslucentLight = false;
-	if(m_position.z != GAME_PLAYER_FLOOR)
-		return;
-
 	if(m_ground && m_ground->getThingType() && m_ground->getThingType()->hasFlag(ThingAttribute_Translucent))
 	{
 		m_hasTranslucentLight = true;

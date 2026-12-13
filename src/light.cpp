@@ -214,12 +214,33 @@ void LightSystem::setLightSource(Sint32 x, Sint32 y, float brightness)
 	m_lightMap[index].b = SDL_static_cast(Uint8, m_lightMap[index].b * brightness);
 }
 
-void LightSystem::resetLightSource(Sint32 x, Sint32 y)
+void LightSystem::resetLightSource(Sint32 x, Sint32 y, bool translucent)
 {
 	Sint32 index = ((y * GAME_MAP_WIDTH) + x);
-	m_lightMap[index].r = m_lightRed;
-	m_lightMap[index].g = m_lightGreen;
-	m_lightMap[index].b = m_lightBlue;
+	LightMap& cell = m_lightMap[index];
+	if(translucent)
+	{
+		//Light from the floor below still shows through a translucent square, a fifth weaker
+		cell.r = UTIL_max<Uint8>(m_lightRed, SDL_static_cast(Uint8, (SDL_static_cast(Sint32, cell.r) * 4) / 5));
+		cell.g = UTIL_max<Uint8>(m_lightGreen, SDL_static_cast(Uint8, (SDL_static_cast(Sint32, cell.g) * 4) / 5));
+		cell.b = UTIL_max<Uint8>(m_lightBlue, SDL_static_cast(Uint8, (SDL_static_cast(Sint32, cell.b) * 4) / 5));
+	}
+	else
+	{
+		cell.r = m_lightRed;
+		cell.g = m_lightGreen;
+		cell.b = m_lightBlue;
+	}
+}
+
+void LightSystem::setLightThroughFloorAbove(Sint32 x, Sint32 y)
+{
+	//The world light shining down through a translucent square of the surface, even underground
+	Sint32 brightness = UTIL_max<Sint32>(0, UTIL_min<Sint32>(m_shownLight[0] - 1, 255));
+	Sint32 index = ((y * GAME_MAP_WIDTH) + x);
+	m_lightMap[index].r = SDL_static_cast(Uint8, (m_shownLight[1] * brightness) / 255);
+	m_lightMap[index].g = SDL_static_cast(Uint8, (m_shownLight[2] * brightness) / 255);
+	m_lightMap[index].b = SDL_static_cast(Uint8, (m_shownLight[3] * brightness) / 255);
 }
 
 void LightSystem::initLightMap(Sint32 offsetX, Sint32 offsetY, Uint8 floorZ)

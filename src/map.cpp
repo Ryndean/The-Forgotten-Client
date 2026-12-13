@@ -183,33 +183,36 @@ void Map::render()
 	do
 	{
 		g_light.setLightFloor(m_tiles[z]);
-		if(g_engine.getLightMode() != CLIENT_LIGHT_MODE_NONE && z != m_cachedLastVisibleFloor)
+		if(g_engine.getLightMode() != CLIENT_LIGHT_MODE_NONE)
 		{
-			Sint32 y = 0;
-			do
+			//As in the 7.72 client, each floor above the deepest one starts every square that has ground
+			//again from the world light; a translucent square keeps a fifth less of the light from below.
+			//On floor 8 the world light shines through translucent surface squares (the sea) above.
+			bool resetGrounds = (z != m_cachedLastVisibleFloor);
+			bool underSurface = (z == GAME_PLAYER_FLOOR + 1 && getCentralPosition().z <= GAME_PLAYER_FLOOR + GAME_MAP_AWARERANGE);
+			if(resetGrounds || underSurface)
 			{
-				Sint32 x = 0;
-				#if ((GAME_MAP_WIDTH % 2) == 0)//Check if we can unroll it by 2
+				Sint32 y = 0;
 				do
 				{
-					//Reset only the first visible ground tiles to minimalize cpu usage
-					if(m_cachedFirstGrounds[y][x + 0] == z)
-						g_light.resetLightSource(x + 0, y);
-
-					if(m_cachedFirstGrounds[y][x + 1] == z)
-						g_light.resetLightSource(x + 1, y);
-
-					x += 2;
-				} while(x < GAME_MAP_WIDTH);
-				#else
-				do
-				{
-					//Reset only the first visible ground tiles to minimalize cpu usage
-					if(m_cachedFirstGrounds[y][x] == z)
-						g_light.resetLightSource(x, y);
-				} while(++x < GAME_MAP_WIDTH);
-				#endif
-			} while(++y < GAME_MAP_HEIGHT);
+					Sint32 x = 0;
+					do
+					{
+						if(resetGrounds)
+						{
+							Tile* groundTile = m_tiles[z][y][x];
+							if(groundTile && groundTile->hasGround())
+								g_light.resetLightSource(x, y, groundTile->hasTranslucentLight());
+						}
+						if(underSurface && x > 0 && y > 0)
+						{
+							Tile* surfaceTile = m_tiles[GAME_PLAYER_FLOOR][y - 1][x - 1];
+							if(surfaceTile && surfaceTile->hasTranslucentLight())
+								g_light.setLightThroughFloorAbove(x, y);
+						}
+					} while(++x < GAME_MAP_WIDTH);
+				} while(++y < GAME_MAP_HEIGHT);
+			}
 		}
 
 		//Column by column, west to east, each column north to south, as the 7.72 client draws the map.
@@ -223,21 +226,7 @@ void Map::render()
 			{
 				Tile* tile = m_tiles[z][y][x];
 				if(tile)
-				{
 					tile->render(posX, posY, (m_cachedFirstFullGrounds[y][x] >= z));
-					if(g_engine.getLightMode() != CLIENT_LIGHT_MODE_NONE && z == GAME_PLAYER_FLOOR + 1)
-					{
-						//Check for translucent on sea floor so if needed we draw small light source
-						Tile* seaTile = m_tiles[GAME_PLAYER_FLOOR][y][x];
-						if(seaTile && seaTile->hasTranslucentLight())
-						{
-							Uint16 translucentLight[2];
-							translucentLight[0] = 1;
-							translucentLight[1] = 215;
-							g_light.addLightSource(posX, posY, translucentLight);
-						}
-					}
-				}
 				posY += 32;
 			} while(++y < GAME_MAP_HEIGHT);
 			posX += 32;
