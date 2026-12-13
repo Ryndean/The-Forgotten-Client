@@ -372,16 +372,16 @@ void Creature::render(Sint32 posX, Sint32 posY)
 		if(m_light[0] > light[0])
 			light = m_light;
 
-		if(m_isLocalCreature && (g_light.getLightIntensity() < 64 || m_position.z > 7))
-		{
-			if(light[0] < 2)
-				light[0] = 2;
-			if(light[1] == 0)
-				light[1] = 215;
-		}
-
 		if(light[0] > 0)
 			g_light.addLightSource(posX, posY, light);
+
+		//Like the 7.72 client, your own character always gives a small white light when the
+		//server gives it less, by day and night alike
+		if(m_isLocalCreature && m_light[0] < 2)
+		{
+			Uint16 ownLight[2] = {2, 215};
+			g_light.addLightSource(posX, posY, ownLight);
+		}
 	}
 
 	Sint32 squareX = posX;
