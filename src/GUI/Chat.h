@@ -28,6 +28,8 @@
 #define CHANNEL_ID_SERVERLOG 0xFFFFFFF1
 #define CHANNEL_ID_NPC 0xFFFFFFF2
 #define CHANNEL_ID_RVR 0xFFFFFFF3
+#define CHANNEL_ID_REPORTS_FIRST 0xFFFFFE00 //Gamemaster: one tab per report being handled
+#define CHANNEL_ID_REPORTS_COUNT 0x100
 
 #define CHANNEL_NAME_DEFAULT_LEGACY "Default"
 #define CHANNEL_NAME_DEFAULT "Local Chat"
@@ -122,6 +124,12 @@ class Chat
 		void onWheel(iRect& rect, Sint32 x, Sint32 y, bool wheelUP);
 		void onMouseMove(iRect& rect, Sint32 x, Sint32 y);
 		void sendRuleViolationReport(const std::string& text);
+		void openRuleViolationQueue(Uint32 channelId);
+		void removeRuleViolationReport(const std::string& name);
+		void finishRuleViolationReport(const std::string& name);
+		void processRuleViolationReport(const std::string& name, const std::string& text);
+		Uint32 getRuleViolationQueue() {return m_ruleViolationQueue;}
+		Uint32 getReportChannel(const std::string& name);
 		void render(iRect& rect);
 
 	protected:
@@ -133,6 +141,9 @@ class Chat
 		Sint32 m_resizingY = 0;
 		Sint32 m_historyNavigator = SDL_MIN_SINT32;
 		Uint32 m_ownPrivatechannel = SDL_static_cast(Uint32, -1);
+		Uint32 m_ruleViolationQueue = SDL_static_cast(Uint32, -1);
+		std::map<Uint32, std::string> m_reportChannels;//Gamemaster: tab id -> the player whose report it is
+		Uint32 m_nextReportChannel = 0;
 		Uint32 m_ignoreListTime = 0;
 		Uint8 m_ignoreListStatus = 0;
 		Uint8 m_channelListStatus = 0;

@@ -56,6 +56,19 @@ void GUI_Console::clearConsole()
 	m_needUpdate = true;
 }
 
+void GUI_Console::removeMessages(const std::string& name)
+{
+	for(std::list<ConsoleMessage>::iterator it = m_messages.begin(); it != m_messages.end();)
+	{
+		if((*it).name == name)
+			it = m_messages.erase(it);
+		else
+			++it;
+	}
+	clearSelection();
+	m_needUpdate = true;
+}
+
 void GUI_Console::selectAll()
 {
 	setSelection(0, SDL_static_cast(Uint32, m_sText.length()));

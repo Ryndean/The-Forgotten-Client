@@ -51,6 +51,8 @@ ConsoleMessage g_lastMessage;
 #define CHAT_ADDTOVIP_EVENTID 1007
 #define CHAT_IGNORE_EVENTID 1008
 #define CHAT_RULEVIOLATION_EVENTID 1009
+#define CHAT_PROCESSREPORT_EVENTID 1010
+#define CHAT_REMOVEREPORT_EVENTID 1011
 
 #define CHAT_TEXT_CUT_EVENTID 2000
 #define CHAT_TEXT_COPY_EVENTID 2001
@@ -144,6 +146,18 @@ void chat_Events(Uint32 event, Sint32)
 				selectedchannel->channelConsole->onKeyDown(keyEvent);
 				//Simulating CTRL+C shortcut should do the job
 			}
+		}
+		break;
+		case CHAT_PROCESSREPORT_EVENTID:
+		{
+			if(!g_lastMessage.name.empty())
+				g_chat.processRuleViolationReport(g_lastMessage.name, g_lastMessage.message);
+		}
+		break;
+		case CHAT_REMOVEREPORT_EVENTID:
+		{
+			if(!g_lastMessage.name.empty())
+				g_game.sendCloseRuleViolation(g_lastMessage.name);
 		}
 		break;
 		case CHAT_COPYNAME_EVENTID:
@@ -445,6 +459,8 @@ Chat::~Chat()
 void Chat::clear()
 {
 	m_channels.clear();
+	m_ruleViolationQueue = SDL_static_cast(Uint32, -1);
+	m_reportChannels.clear();
 }
 
 void Chat::gameStart()
@@ -586,7 +602,15 @@ void Chat::leaveChannel(Uint32 channelId)
 		}
 	}
 
-	if(channelId == CHANNEL_ID_NPC)
+	std::map<Uint32, std::string>::iterator report = m_reportChannels.find(channelId);
+	if(report != m_reportChannels.end())
+	{
+		//Closing a report's tab closes the report, unless the player already finished it (7.72 client)
+		if(!alreadyClosed)
+			g_game.sendCloseRuleViolation(report->second);
+		m_reportChannels.erase(report);
+	}
+	else if(channelId == CHANNEL_ID_NPC)
 		g_game.sendCloseNPCChannel();
 	else if(channelId == CHANNEL_ID_RVR)
 		g_game.sendCancelRuleViolation();//Closing the report's tab withdraws the report, as in the 7.72 client
@@ -595,6 +619,8 @@ void Chat::leaveChannel(Uint32 channelId)
 
 	if(channelId == m_ownPrivatechannel)
 		m_ownPrivatechannel = SDL_static_cast(Uint32, -1);
+	if(channelId == m_ruleViolationQueue)
+		m_ruleViolationQueue = SDL_static_cast(Uint32, -1);
 
 	if(m_selectedChannel > 0 && m_selectedChannel == m_channels.size())
 		--m_selectedChannel;
@@ -789,6 +815,14 @@ void Chat::sendMessage()
 		mode = MessageNpcTo;
 	else if(channelId == CHANNEL_ID_RVR)
 		mode = MessageRVRContinue;//Text in the report's tab goes to the gamemaster handling it
+	else if(m_reportChannels.find(channelId) != m_reportChannels.end())
+	{
+		//Gamemaster: text in a report's tab answers that player
+		mode = MessageRVRAnswer;
+		receiver = m_reportChannels[channelId];
+	}
+	else if(channelId == m_ruleViolationQueue)
+		mode = MessageNone;//The report list is not a chat channel; the 7.7 server ignores text sent to it
 	else if(channelId != CHANNEL_ID_DEFAULT && channelId != CHANNEL_ID_SERVERLOG)
 		mode = MessageChannel;
 
@@ -898,6 +932,7 @@ void Chat::sendMessage()
 			break;
 		case MessagePrivateTo:
 		case MessageGamemasterPrivateTo:
+		case MessageRVRAnswer:
 		{
 			addChannelMessage(channelId, mode, 0, g_game.getPlayerName(), g_game.getPlayerLevel(), message, time(NULL));
 			g_game.sendSay(mode, 0, receiver, message);
@@ -912,6 +947,60 @@ void Chat::sendMessage()
 		break;
 		default: break;
 	}
+}
+
+void Chat::openRuleViolationQueue(Uint32 channelId)
+{
+	//Gamemaster: the list of waiting reports, opened by the server when the Rule Violations channel is joined
+	openChannel(channelId, "Rule Violations");
+	setCurrentChannel(channelId);
+	m_ruleViolationQueue = channelId;
+}
+
+void Chat::removeRuleViolationReport(const std::string& name)
+{
+	//The report was taken, closed or withdrawn: its lines leave the list
+	Channel* queue = getChannel(m_ruleViolationQueue);
+	if(queue)
+		queue->channelConsole->removeMessages(name);
+}
+
+void Chat::finishRuleViolationReport(const std::string& name)
+{
+	//The player withdrew the report we are handling
+	Uint32 channelId = getReportChannel(name);
+	Channel* channel = getChannel(channelId);
+	if(!channel)
+		return;
+
+	addChannelMessage(channelId, MessageWarning, 0, "", 0, name + " has finished the request.", time(NULL));
+	channel->alreadyClosed = true;
+}
+
+Uint32 Chat::getReportChannel(const std::string& name)
+{
+	for(std::map<Uint32, std::string>::iterator it = m_reportChannels.begin(), end = m_reportChannels.end(); it != end; ++it)
+	{
+		if(it->second == name)
+			return it->first;
+	}
+	return SDL_static_cast(Uint32, -1);
+}
+
+void Chat::processRuleViolationReport(const std::string& name, const std::string& text)
+{
+	//As in the 7.72 client: "<name>'s Report" opens with the report in it, and the server is told we take it
+	Uint32 channelId = getReportChannel(name);
+	if(channelId == SDL_static_cast(Uint32, -1))
+	{
+		channelId = CHANNEL_ID_REPORTS_FIRST + (m_nextReportChannel++ % CHANNEL_ID_REPORTS_COUNT);
+		m_reportChannels[channelId] = name;
+	}
+
+	openChannel(channelId, name + "'s Report");
+	setCurrentChannel(channelId);
+	addChannelMessage(channelId, MessageRVRChannel, 0, name, 0, text, time(NULL));
+	g_game.sendProcessRuleViolation(name);
 }
 
 void Chat::sendRuleViolationReport(const std::string& text)
@@ -1409,6 +1498,21 @@ void Chat::onRMouseUp(iRect& rect, Sint32 x, Sint32 y)
 
 				const std::string& creatureName = message->name;
 				GUI_ContextMenu* newMenu = new GUI_ContextMenu();
+				if(selectedchannel->channelId == m_ruleViolationQueue && !creatureName.empty())
+				{
+					//A report in the gamemaster's list, with the 7.72 client's menu
+					SDL_snprintf(g_buffer, sizeof(g_buffer), "Process %s", creatureName.c_str());
+					newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, CHAT_PROCESSREPORT_EVENTID, g_buffer, "");
+					SDL_snprintf(g_buffer, sizeof(g_buffer), "Remove %s", creatureName.c_str());
+					newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, CHAT_REMOVEREPORT_EVENTID, g_buffer, "");
+					newMenu->addSeparator();
+					newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, CHAT_COPYNAME_EVENTID, "Copy Name", "");
+					newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, CHAT_COPYMESSAGE_EVENTID, "Copy Message", "");
+					newMenu->setEventCallback(&chat_Events);
+					g_engine.showContextMenu(newMenu, x, y);
+					m_haveRMouse = false;
+					return;
+				}
 				if(!creatureName.empty() && g_game.getPlayerName() != creatureName)
 				{
 					if(selectedchannel->channelId != CHANNEL_ID_NPC && !selectedchannel->privateChannel)

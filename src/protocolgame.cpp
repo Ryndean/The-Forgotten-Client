@@ -2823,19 +2823,19 @@ void ProtocolGame::parseOpenPrivateChannel(InputMessage& msg)
 void ProtocolGame::parseRuleViolationChannel(InputMessage& msg)
 {
 	Uint16 channelId = msg.getU16();
-	(void)channelId;
+	g_game.processRuleViolationQueue(channelId);
 }
 
 void ProtocolGame::parseRuleViolationRemove(InputMessage& msg)
 {
-	const std::string name = msg.getString();
-	(void)name;
+	const std::string name = UTIL_formatCreatureName(msg.getString());
+	g_game.processRuleViolationRemove(name);
 }
 
 void ProtocolGame::parseRuleViolationCancel(InputMessage& msg)
 {
-	const std::string name = msg.getString();
-	(void)name;
+	const std::string name = UTIL_formatCreatureName(msg.getString());
+	g_game.processRuleViolationCancel(name);
 }
 
 void ProtocolGame::parseRuleViolationLock(InputMessage&)

@@ -842,11 +842,16 @@ void Game::processTalk(const std::string& name, Uint32 statementId, Uint16 playe
 			g_chat.addChannelMessage(channelId, mode, statementId, name, playerLevel, text, time(NULL));
 			break;
 		case MessageRVRAnswer:
-		case MessageRVRContinue:
+			//A gamemaster's answer to our own report
 			g_chat.addChannelMessage(CHANNEL_ID_RVR, mode, statementId, name, playerLevel, text, time(NULL));
 			break;
+		case MessageRVRContinue:
+			//Gamemaster: the player whose report we handle writes again
+			g_chat.addChannelMessage(g_chat.getReportChannel(name), mode, statementId, name, playerLevel, text, time(NULL));
+			break;
 		case MessageRVRChannel:
-			g_chat.addChannelMessage(CHANNEL_ID_RVR, mode, statementId, name, playerLevel, text, time(NULL) - SDL_static_cast(time_t, channelId));
+			//Gamemaster: a waiting report for the list; the number is how many seconds ago it was made
+			g_chat.addChannelMessage(g_chat.getRuleViolationQueue(), mode, statementId, name, playerLevel, text, time(NULL) - SDL_static_cast(time_t, channelId));
 			break;
 		case MessagePrivateFrom:
 		{
@@ -900,6 +905,21 @@ void Game::processOpenChannel(Uint16 channelId, const std::string& channelName)
 void Game::processOpenPrivateChannel(const std::string& receiver)
 {
 	g_chat.openPrivateChannel(receiver);
+}
+
+void Game::processRuleViolationQueue(Uint16 channelId)
+{
+	g_chat.openRuleViolationQueue(SDL_static_cast(Uint32, channelId));
+}
+
+void Game::processRuleViolationRemove(const std::string& name)
+{
+	g_chat.removeRuleViolationReport(name);
+}
+
+void Game::processRuleViolationCancel(const std::string& name)
+{
+	g_chat.finishRuleViolationReport(name);
 }
 
 void Game::processRuleViolationLock()
@@ -1079,6 +1099,26 @@ void Game::sendCloseNPCChannel()
 		ProtocolGame* game = GET_SAFE_PROTOCOLGAME;
 		if(game && game->canPerformAction())
 			game->sendCloseNPCChannel();
+	}
+}
+
+void Game::sendProcessRuleViolation(const std::string& reporter)
+{
+	if(g_engine.isIngame())
+	{
+		ProtocolGame* game = GET_SAFE_PROTOCOLGAME;
+		if(game && game->canPerformAction())
+			game->sendOpenRuleViolationChannel(reporter);
+	}
+}
+
+void Game::sendCloseRuleViolation(const std::string& reporter)
+{
+	if(g_engine.isIngame())
+	{
+		ProtocolGame* game = GET_SAFE_PROTOCOLGAME;
+		if(game && game->canPerformAction())
+			game->sendCloseRuleViolationChannel(reporter);
 	}
 }
 

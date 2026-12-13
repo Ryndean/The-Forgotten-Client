@@ -110,6 +110,7 @@ class GUI_Console : public GUI_Element
 		std::string& getCachedText() {return m_sText;}
 
 		void clearConsole();
+		void removeMessages(const std::string& name);
 		void selectAll();
 		void setSelection(Uint32 start, Uint32 end);
 		void clearSelection();
