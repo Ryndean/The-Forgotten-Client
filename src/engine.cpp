@@ -4743,11 +4743,9 @@ GUI_ContextMenu* Engine::createThingContextMenu(Creature* creature, ItemUI* item
 
 				SDL_snprintf(g_buffer, sizeof(g_buffer), "Message to %s", creatureName.c_str());
 				newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, THING_EVENT_MESSAGETO, g_buffer, "");
+				//Like the 7.72 client, excluding is done from your private channel only
 				if(g_chat.getOwnPrivateChannel() != SDL_static_cast(Uint32, -1))
-				{
 					newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, THING_EVENT_INVITETOPRIVATECHAT, "Invite to private chat", "");
-					newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, THING_EVENT_EXCLUDEFROMPRIVATECHAT, "Exclude from private chat", "");
-				}
 				if(!UTIL_haveVipPlayer(creatureName))
 					newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, THING_EVENT_ADDTOVIPLIST, "Add to VIP list", "");
 

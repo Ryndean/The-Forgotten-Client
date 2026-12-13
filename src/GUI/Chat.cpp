@@ -1388,10 +1388,13 @@ void Chat::onRMouseUp(iRect& rect, Sint32 x, Sint32 y)
 						SDL_snprintf(g_buffer, sizeof(g_buffer), "Message to %s", creatureName.c_str());
 						newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, CHAT_MESSAGETO_EVENTID, g_buffer, "");
 					}
+					//Like the 7.72 client: in your own private channel you can exclude the player, anywhere else invite them
 					if(getOwnPrivateChannel() != SDL_static_cast(Uint32, -1))
 					{
-						newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, CHAT_INVITETO_EVENTID, "Invite to private chat", "");
-						newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, CHAT_EXCLUDEFROM_EVENTID, "Exclude from private chat", "");
+						if(getOwnPrivateChannel() == selectedchannel->channelId)
+							newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, CHAT_EXCLUDEFROM_EVENTID, "Exclude from private chat", "");
+						else
+							newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, CHAT_INVITETO_EVENTID, "Invite to private chat", "");
 					}
 					if(!UTIL_haveVipPlayer(creatureName))
 						newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, CHAT_ADDTOVIP_EVENTID, "Add to VIP list", "");

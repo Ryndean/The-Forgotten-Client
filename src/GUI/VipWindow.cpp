@@ -934,11 +934,9 @@ void UTIL_createVipPopupMenu(Sint32 x, Sint32 y, VipAction& action)
 		}
 	}
 	newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD|CONTEXTMENU_STYLE_SEPARATED, VIP_POPUP_ADD_PLAYER, "Add new VIP", "");
+	//Like the 7.72 client, excluding is done from your private channel only
 	if(action.type == VIP_ACTION_PLAYER && g_chat.getOwnPrivateChannel() != SDL_static_cast(Uint32, -1))
-	{
 		newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, VIP_POPUP_INVITE_PLAYER, "Invite to private chat", "");
-		newMenu->addContextMenu(CONTEXTMENU_STYLE_STANDARD, VIP_POPUP_EXCLUDE_PLAYER, "Exclude from private chat", "");
-	}
 	if(action.type == VIP_ACTION_GROUP)
 	{
 		for(std::vector<VipGroups>::iterator it = g_vipGroups.begin(), end = g_vipGroups.end(); it != end; ++it)
