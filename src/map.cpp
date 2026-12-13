@@ -1050,6 +1050,20 @@ PathFind Map::findPath(std::vector<Direction>& directions, const Position& start
 	return PathFind_ReturnSuccessfull;
 }
 
+bool Map::findScreenCell(Sint32 x, Sint32 y, iRect& gameWindow, Sint32 scaledSize, float scale, Sint32& cellX, Sint32& cellY)
+{
+	if(!m_localCreature) //If somehow we don't have localcreature avoid crashing
+		return false;
+
+	//The cell of the drawn grid (and of the light map) under the point, on the grid shifted by the
+	//local creature's walk offset as in findTile
+	Sint32 relX = x - gameWindow.x1 + SDL_static_cast(Sint32, m_localCreature->getOffsetX(true) * scale);
+	Sint32 relY = y - gameWindow.y1 + SDL_static_cast(Sint32, m_localCreature->getOffsetY(true) * scale);
+	cellX = (relX >= 0 ? relX / scaledSize : (relX - scaledSize + 1) / scaledSize) + 1;
+	cellY = (relY >= 0 ? relY / scaledSize : (relY - scaledSize + 1) / scaledSize) + 1;
+	return (SDL_static_cast(Uint32, cellX) < GAME_MAP_WIDTH && SDL_static_cast(Uint32, cellY) < GAME_MAP_HEIGHT);
+}
+
 Tile* Map::findTile(Sint32 x, Sint32 y, iRect& gameWindow, Sint32 scaledSize, float scale, Creature*& topCreature, bool multifloor)
 {
 	Tile* bestPossibleTile = NULL;

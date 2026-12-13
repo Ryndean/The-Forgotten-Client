@@ -2442,6 +2442,15 @@ void Engine::onLMouseUp(Sint32 x, Sint32 y)
 				itemui = SDL_reinterpret_cast(ItemUI*, gPanel->onAction(x, y));
 			else if(m_gameWindowRect.isPointInside(x, y))
 			{
+				//A left click with Shift, Ctrl or Alt (or both buttons) is an action on the square, a plain one walks
+				Uint16 clickMods = UTIL_parseModifiers(SDL_static_cast(Uint16, SDL_GetModState()));
+				bool squareAction = (m_actionData == CLIENT_ACTION_EXTRAMOUSE || clickMods == KMOD_SHIFT || clickMods == KMOD_CTRL || clickMods == KMOD_ALT);
+				if(squareAction && !checkMapSquareVisible(x, y))
+				{
+					setAction(CLIENT_ACTION_NONE);
+					return;
+				}
+
 				Tile* tile = g_map.findTile(x, y, m_gameWindowRect, m_scaledSize, m_scale, topCreature, true);
 				if(tile)
 				{
@@ -2802,6 +2811,13 @@ void Engine::onRMouseUp(Sint32 x, Sint32 y)
 				itemui = SDL_reinterpret_cast(ItemUI*, gPanel->onAction(x, y));
 			else if(m_gameWindowRect.isPointInside(x, y))
 			{
+				//Every right click on the map is an action on the square
+				if(!checkMapSquareVisible(x, y))
+				{
+					setAction(CLIENT_ACTION_NONE);
+					return;
+				}
+
 				Tile* tile = g_map.findTile(x, y, m_gameWindowRect, m_scaledSize, m_scale, topCreature, true);
 				if(tile)
 				{
@@ -4561,6 +4577,27 @@ void Engine::standardThingEvent(Uint32 event, Sint32)
 		break;
 		default: break;
 	}
+}
+
+bool Engine::checkMapSquareVisible(Sint32 x, Sint32 y)
+{
+	//Like the 7.72 client: a look, use, attack or menu on a pitch-dark square (no red light at all)
+	//that isn't right next to you gives "You can't see anything." instead
+	if(m_lightMode == CLIENT_LIGHT_MODE_NONE)
+		return true;
+
+	Sint32 cellX, cellY;
+	if(!g_map.findScreenCell(x, y, m_gameWindowRect, m_scaledSize, m_scale, cellX, cellY))
+		return true;
+
+	if(std::abs(cellX - (MAP_WIDTH_OFFSET - 1)) <= 1 && std::abs(cellY - (MAP_HEIGHT_OFFSET - 1)) <= 1)
+		return true;
+
+	if(g_light.getLightMap()[cellY * GAME_MAP_WIDTH + cellX].r != 0)
+		return true;
+
+	g_game.processTextMessage(MessageLook, "You can't see anything.");
+	return false;
 }
 
 GUI_ContextMenu* Engine::createThingContextMenu(Creature* creature, ItemUI* itemui, Item* item)

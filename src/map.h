@@ -96,6 +96,7 @@ class Map
 		// square beside it and stopsBeside is set
 		PathFind findPath(std::vector<Direction>& directions, const Position& startPos, const Position& endPos, bool mustReach = true, bool* stopsBeside = NULL);
 		Tile* findTile(Sint32 x, Sint32 y, iRect& gameWindow, Sint32 scaledSize, float scale, Creature*& topCreature, bool multifloor);
+		bool findScreenCell(Sint32 x, Sint32 y, iRect& gameWindow, Sint32 scaledSize, float scale, Sint32& cellX, Sint32& cellY);
 
 		Creature* getLocalCreature() {return m_localCreature;}
 		void setLocalCreature(Creature* creature) {m_localCreature = creature;}
