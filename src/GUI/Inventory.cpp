@@ -149,6 +149,11 @@ void UTIL_createInventoryPanel(bool minimized)
 
 	if(minimized)
 	{
+		// The box with Soul and Cap (22, 4, 32 x 42), the same place as in the real
+		// client. Added first and without events, so it lies under everything else and never
+		// takes clicks or looks; it only catches dropped items
+		GUI_InventoryDropArea* newDropArea = new GUI_InventoryDropArea(iRect(22, 4, GUI_UI_STATUS_BACKGROUND_BIG_W, GUI_UI_STATUS_BACKGROUND_BIG_H));
+		pPanel->addChild(newDropArea);
 		if(g_clientVersion >= 1000)
 		{
 			if(g_game.getExpertPvpMode())
@@ -634,6 +639,28 @@ void* GUI_InventoryItem::onAction(Sint32, Sint32)
 		return SDL_reinterpret_cast(void*, item);
 
 	return NULL;
+}
+
+GUI_InventoryDropArea::GUI_InventoryDropArea(iRect boxRect, Uint32 internalID)
+{
+	setRect(boxRect);
+	m_internalID = internalID;
+}
+
+void GUI_InventoryDropArea::onMouseMove(Sint32 x, Sint32 y, bool isInsideParent)
+{
+	if(g_engine.getAction() == CLIENT_ACTION_MOVEITEM)
+		m_selected = (isInsideParent && m_tRect.isPointInside(x, y));
+}
+
+void GUI_InventoryDropArea::onLMouseUp(Sint32, Sint32)
+{
+	if(g_engine.getAction() == CLIENT_ACTION_MOVEITEM && m_selected)
+	{
+		g_engine.initMove(0xFFFF, 0, 0);
+		g_engine.setAction(CLIENT_ACTION_NONE);
+	}
+	m_selected = false;
 }
 
 void GUI_InventoryItem::onMouseMove(Sint32 x, Sint32 y, bool isInsideParent)

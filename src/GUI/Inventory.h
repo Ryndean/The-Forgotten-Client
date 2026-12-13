@@ -42,6 +42,30 @@ class GUI_Icons : public GUI_Element
 		void render();
 };
 
+// The Soul and Cap box of the minimised inventory window: an item dropped on it is moved to slot 0, and the
+// server puts it in a suitable slot, as in the real 7.72 client
+class GUI_InventoryDropArea : public GUI_Element
+{
+	public:
+		GUI_InventoryDropArea(iRect boxRect, Uint32 internalID = 0);
+
+		// non-copyable
+		GUI_InventoryDropArea(const GUI_InventoryDropArea&) = delete;
+		GUI_InventoryDropArea& operator=(const GUI_InventoryDropArea&) = delete;
+
+		// non-moveable
+		GUI_InventoryDropArea(GUI_InventoryDropArea&&) = delete;
+		GUI_InventoryDropArea& operator=(GUI_InventoryDropArea&&) = delete;
+
+		void onMouseMove(Sint32 x, Sint32 y, bool isInsideParent);
+		void onLMouseUp(Sint32 x, Sint32 y);
+
+		void render() {}
+
+	protected:
+		bool m_selected = false;
+};
+
 class GUI_InventoryItem : public GUI_Element
 {
 	public:
