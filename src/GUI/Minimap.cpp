@@ -436,8 +436,9 @@ void GUI_Minimap::onMouseMove(Sint32 x, Sint32 y, bool isInsideParent)
 {
 	if(m_bMouseDragging)
 	{
-		Sint32 diffX = (x - m_mouseEvent.x1) / g_automap.getZoom();
-		Sint32 diffY = (y - m_mouseEvent.y1) / g_automap.getZoom();
+		// zoom / 2 pixels per square
+		Sint32 diffX = ((x - m_mouseEvent.x1) * 2) / g_automap.getZoom();
+		Sint32 diffY = ((y - m_mouseEvent.y1) * 2) / g_automap.getZoom();
 		if(diffX != 0 || diffY != 0)
 		{
 			Position& pos = g_automap.getPosition();

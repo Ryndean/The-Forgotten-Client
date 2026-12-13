@@ -86,10 +86,10 @@ class AutomapArea
 			return (*this);
 		}
 		
-		MapMark* getMark(Sint32 zoom, Sint32 diff, Sint32 x, Sint32 y, Sint32 x1, Sint32 y1, Sint32 x2, Sint32 y2);
+		MapMark* getMark(Sint32 zoom, Sint32 cx, Sint32 cy, Sint32 w, Sint32 h, Sint32 x, Sint32 y);
 		void render(Sint32 x, Sint32 y, Sint32 w, Sint32 h, Sint32 sx, Sint32 sy, Sint32 sw, Sint32 sh);
 		static void renderMark(Uint8 type, Sint32 x, Sint32 y);
-		void renderMarks(Sint32 zoom, Sint32 diff, Sint32 x, Sint32 y, Sint32 x1, Sint32 y1, Sint32 x2, Sint32 y2);
+		void renderMarks(Sint32 zoom, Sint32 cx, Sint32 cy, Sint32 x, Sint32 y, Sint32 w, Sint32 h);
 		void setMapMark(Uint16 x, Uint16 y, Uint8 type, const std::string& description, bool remove = false);
 		void setTileDetail(Uint16 x, Uint16 y, Uint8 color, Uint8 speed);
 
@@ -143,19 +143,22 @@ class Automap
 		Uint8 getColor(const Position& pos);
 		Uint8 getSpeed(const Position& pos);
 
+		// The 7.72 zoom value: 1, 2, 4 or 8, drawn at zoom / 2 pixels per square
 		Sint32 getZoom() {return m_zoom;}
 		void setZoom(Sint32 zoom);
 		void zoomOut();
 		void zoomIn();
 
 	protected:
+		void getViewCentre(Sint32& cx, Sint32& cy);
+		void cacheAreas(Sint32 cx, Sint32 cy, Sint32 w, Sint32 h, Sint32 x, Sint32 y, bool draw);
+
 		std::vector<AutomapArea*> cachedAreas;
 		AutomapAreas m_areas;
 		Position m_centerPosition;
 		Position m_position;
 		Uint32 m_currentArea;
 		Sint32 m_zoom;
-		Sint32 m_diff;
 };
 
 #endif /* __FILE_AUTOMAP_h_ */

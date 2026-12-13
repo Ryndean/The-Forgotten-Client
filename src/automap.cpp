@@ -47,17 +47,26 @@ AutomapArea::~AutomapArea()
 	m_marks.clear();
 }
 
-MapMark* AutomapArea::getMark(Sint32 zoom, Sint32 diff, Sint32 x, Sint32 y, Sint32 x1, Sint32 y1, Sint32 x2, Sint32 y2)
+// The real 7.72 client's automap: zoom / 2 pixels per square, and the square the view is centred on
+// sits at the view's middle pixel. Integer division as in the original
+static inline Sint32 automapPixel(Sint32 square, Sint32 centre, Sint32 zoom, Sint32 half)
+{
+	return ((square - centre) * zoom) / 2 + half;
+}
+
+MapMark* AutomapArea::getMark(Sint32 zoom, Sint32 cx, Sint32 cy, Sint32 w, Sint32 h, Sint32 x, Sint32 y)
 {
 	for(std::vector<MapMark>::reverse_iterator it = m_marks.rbegin(), end = m_marks.rend(); it != end; ++it)
 	{
 		MapMark& mark = (*it);
-		if(mark.x >= x1 && mark.x <= x2 && mark.y >= y1 && mark.y <= y2)
-		{
-			iRect irect = iRect(diff - 5 + (mark.x - x1) * zoom, diff - 5 + (mark.y - y1) * zoom, GUI_UI_ICON_MINIMAP_MARK_TICK_W, GUI_UI_ICON_MINIMAP_MARK_TICK_H);
-			if(irect.isPointInside(x, y))
-				return &mark;
-		}
+		Sint32 px = automapPixel(mark.x, cx, zoom, w / 2);
+		Sint32 py = automapPixel(mark.y, cy, zoom, h / 2);
+		if(px < 0 || px >= w || py < 0 || py >= h)
+			continue;
+
+		iRect irect = iRect(px - 5, py - 5, GUI_UI_ICON_MINIMAP_MARK_TICK_W, GUI_UI_ICON_MINIMAP_MARK_TICK_H);
+		if(irect.isPointInside(x, y))
+			return &mark;
 	}
 	return NULL;
 }
@@ -96,17 +105,18 @@ void AutomapArea::renderMark(Uint8 type, Sint32 x, Sint32 y)
 	}
 }
 
-void AutomapArea::renderMarks(Sint32 zoom, Sint32 diff, Sint32 x, Sint32 y, Sint32 x1, Sint32 y1, Sint32 x2, Sint32 y2)
+void AutomapArea::renderMarks(Sint32 zoom, Sint32 cx, Sint32 cy, Sint32 x, Sint32 y, Sint32 w, Sint32 h)
 {
+	// A mark is drawn (11 x 11, centred on its square) when its square is in view, as in the original
 	for(std::vector<MapMark>::iterator it = m_marks.begin(), end = m_marks.end(); it != end; ++it)
 	{
 		MapMark& mark = (*it);
-		if(mark.x >= x1 && mark.x <= x2 && mark.y >= y1 && mark.y <= y2)
-		{
-			Sint32 posX = x + diff - 5 + (mark.x - x1) * zoom;
-			Sint32 posY = y + diff - 5 + (mark.y - y1) * zoom;
-			renderMark(mark.type, posX, posY);
-		}
+		Sint32 px = automapPixel(mark.x, cx, zoom, w / 2);
+		Sint32 py = automapPixel(mark.y, cy, zoom, h / 2);
+		if(px < 0 || px >= w || py < 0 || py >= h)
+			continue;
+
+		renderMark(mark.type, x + px - 5, y + py - 5);
 	}
 }
 
@@ -207,8 +217,7 @@ bool AutomapArea::save()
 
 Automap::Automap()
 {
-	m_zoom = 4;
-	m_diff = m_zoom / 2;
+	m_zoom = 2; // 1 pixel per square, the original's starting zoom
 	m_currentArea = 0;
 	m_centerPosition = Position(0, 0, 7);
 	m_position = Position(0, 0, 7);
@@ -238,81 +247,67 @@ void Automap::setCentralPosition(const Position& pos)
 	m_position = Position(pos.x, pos.y, pos.z);
 }
 
-Position Automap::getMapDetail(Sint32 x, Sint32 y, Sint32 w, Sint32 h, MapMark*& mark)
+// The view's centre square. At the farthest zoom (two squares per pixel) the original keeps it on an
+// even square, so every pixel shows the same squares while the view moves
+void Automap::getViewCentre(Sint32& cx, Sint32& cy)
 {
-	Sint32 zoom = m_zoom;
-	mark = NULL;
+	cx = SDL_static_cast(Sint32, m_position.x);
+	cy = SDL_static_cast(Sint32, m_position.y);
+	if(m_zoom == 1)
+	{
+		cx = cx / 2 * 2;
+		cy = cy / 2 * 2;
+	}
+}
 
-	//Coordinates of the top-left, bottom-right minimap corner
-	Sint32 x1 = m_position.x - SDL_static_cast(Sint32, (w / 2.0f / zoom));
-	Sint32 y1 = m_position.y - SDL_static_cast(Sint32, (h / 2.0f / zoom));
-	Sint32 x2 = m_position.x + SDL_static_cast(Sint32, (w / 2.0f / zoom));
-	Sint32 y2 = m_position.y + SDL_static_cast(Sint32, (h / 2.0f / zoom));
-
-	//Cache minimap areas to checks marks later
+// Every 256 x 256 area that touches the view, optionally drawn. A square wider than one pixel is
+// drawn around its pixel (zoom / 4 pixels to the left and up), as in the original
+void Automap::cacheAreas(Sint32 cx, Sint32 cy, Sint32 w, Sint32 h, Sint32 x, Sint32 y, bool draw)
+{
 	cachedAreas.clear();
 
-	//(i,j) is the pixel position where we will check the area
-	//(g) is the precached y pixel start position
-	Sint32 i, j, g;
-
-	if(y1 < 0) g = (-y1 * zoom);
-	else g = (-(y1 & 0xFF) * zoom);
-
-	if(x1 < 0) i = (-x1 * zoom);
-	else i = (-(x1 & 0xFF) * zoom);
-
-	Sint32 tileSize = (256 * zoom);
-	for(; i < w; i += tileSize)
+	const Sint32 zoom = m_zoom;
+	const Sint32 shift = zoom / 4;
+	const Sint32 x1 = UTIL_max<Sint32>(0, cx - w / zoom - 1);
+	const Sint32 y1 = UTIL_max<Sint32>(0, cy - h / zoom - 1);
+	const Sint32 x2 = UTIL_min<Sint32>(0xFFFF, cx + w / zoom + 1);
+	const Sint32 y2 = UTIL_min<Sint32>(0xFFFF, cy + h / zoom + 1);
+	const Sint32 areaPixels = 256 * zoom / 2;
+	for(Sint32 ax = (x1 & ~0xFF); ax <= x2; ax += 256)
 	{
-		Sint32 current_x = x1 + (i / zoom);
-		Sint32 destx = i, srcx = 0;
-		Sint32 srcw = 256, destw = tileSize;
-		if(destx < 0)
+		for(Sint32 ay = (y1 & ~0xFF); ay <= y2; ay += 256)
 		{
-			srcx = (-destx / zoom);
-			srcw -= srcx;
-			destx = 0;
-			destw = (srcw * zoom);
-		}
-		if(destx + destw > w)
-		{
-			destw = w - destx;
-			srcw = (destw / zoom);
-		}
+			if(ax > 64768 || ay > 64768)
+				continue;
 
-		j = g;
-		for(; j < h; j += tileSize)
-		{
-			Sint32 current_y = y1 + (j / zoom);
-			Sint32 desty = j, srcy = 0;
-			Sint32 srch = 256, desth = tileSize;
-			if(desty < 0)
-			{
-				srcy = (-desty / zoom);
-				srch -= srcy;
-				desty = 0;
-				desth = (srch * zoom);
-			}
-			if(desty + desth > h)
-			{
-				desth = h - desty;
-				srch = (desth / zoom);
-			}
+			AutomapArea* area = getArea(SDL_static_cast(Uint16, ax), SDL_static_cast(Uint16, ay), m_position.z);
+			if(!area)
+				continue;
 
-			if(current_x <= 64768 && current_y <= 64768)
+			if(draw)
 			{
-				AutomapArea* area = getArea(SDL_static_cast(Uint16, current_x), SDL_static_cast(Uint16, current_y), m_position.z);
-				if(area)
-					cachedAreas.push_back(area);
+				Sint32 destx = x + automapPixel(ax, cx, zoom, w / 2) - shift;
+				Sint32 desty = y + automapPixel(ay, cy, zoom, h / 2) - shift;
+				area->render(destx, desty, areaPixels, areaPixels, 0, 0, 256, 256);
 			}
+			cachedAreas.push_back(area);
 		}
 	}
+}
 
-	Position clickPosition = Position(SDL_static_cast(Uint16, x1 + SDL_static_cast(Sint32, x / zoom)), SDL_static_cast(Uint16, y1 + SDL_static_cast(Sint32, y / zoom)), m_position.z);
+Position Automap::getMapDetail(Sint32 x, Sint32 y, Sint32 w, Sint32 h, MapMark*& mark)
+{
+	mark = NULL;
+
+	Sint32 cx, cy;
+	getViewCentre(cx, cy);
+	cacheAreas(cx, cy, w, h, 0, 0, false);
+
+	// The clicked square, worked out as in the original
+	Position clickPosition = Position(SDL_static_cast(Uint16, ((x - w / 2) * 2) / m_zoom + cx), SDL_static_cast(Uint16, ((y - h / 2) * 2) / m_zoom + cy), m_position.z);
 	for(std::vector<AutomapArea*>::iterator it = cachedAreas.begin(), end = cachedAreas.end(); it != end; ++it)
 	{
-		mark = (*it)->getMark(m_zoom, m_diff, x, y, x1, y1, x2, y2);
+		mark = (*it)->getMark(m_zoom, cx, cy, w, h, x, y);
 		if(mark)
 			return clickPosition;
 	}
@@ -335,89 +330,29 @@ void Automap::setTileDetail(Uint16 x, Uint16 y, Uint8 z, Uint8 color, Uint8 spee
 
 void Automap::render(Sint32 x, Sint32 y, Sint32 w, Sint32 h)
 {
-	Sint32 zoom = m_zoom;
+	const Sint32 zoom = m_zoom;
 	auto& renderer = g_engine.getRender();
 	renderer->setClipRect(x, y, w, h);
 
-	//Coordinates of the top-left, bottom-right minimap corner
-	Sint32 x1 = m_position.x - SDL_static_cast(Sint32, (w / 2.0f / zoom));
-	Sint32 y1 = m_position.y - SDL_static_cast(Sint32, (h / 2.0f / zoom));
-	Sint32 x2 = m_position.x + SDL_static_cast(Sint32, (w / 2.0f / zoom));
-	Sint32 y2 = m_position.y + SDL_static_cast(Sint32, (h / 2.0f / zoom));
+	Sint32 cx, cy;
+	getViewCentre(cx, cy);
+	cacheAreas(cx, cy, w, h, x, y, true);
 
-	//Cache minimap areas to render marks later
-	cachedAreas.clear();
-
-	//(i,j) is the pixel position where we will draw the area
-	//(g) is the precached y pixel start position
-	Sint32 i, j, g;
-
-	if(y1 < 0) g = (-y1 * zoom);
-	else g = (-(y1 & 0xFF) * zoom);
-
-	if(x1 < 0) i = (-x1 * zoom);
-	else i = (-(x1 & 0xFF) * zoom);
-
-	Sint32 tileSize = (256 * zoom);
-	for(; i < w; i += tileSize)
+	//mark where the player is: a white cross on the player's square
+	if(m_centerPosition.z == m_position.z)
 	{
-		Sint32 current_x = x1 + (i / zoom);
-		Sint32 destx = i, srcx = 0;
-		Sint32 srcw = 256, destw = tileSize;
-		if(destx < 0)
+		Sint32 px = automapPixel(SDL_static_cast(Sint32, m_centerPosition.x), cx, zoom, w / 2);
+		Sint32 py = automapPixel(SDL_static_cast(Sint32, m_centerPosition.y), cy, zoom, h / 2);
+		if(px >= 0 && px < w && py >= 0 && py < h)
 		{
-			srcx = (-destx / zoom);
-			srcw -= srcx;
-			destx = 0;
-			destw = (srcw * zoom);
+			px += x;
+			py += y;
+			renderer->fillRectangle(px - 3, py - 1, 6, 2, 255, 255, 255, 255);
+			renderer->fillRectangle(px - 1, py - 3, 2, 6, 255, 255, 255, 255);
 		}
-		if(destx + destw > w)
-		{
-			destw = w - destx;
-			srcw = (destw / zoom);
-		}
-
-		j = g;
-		for(; j < h; j += tileSize)
-		{
-			Sint32 current_y = y1 + (j / zoom);
-			Sint32 desty = j, srcy = 0;
-			Sint32 srch = 256, desth = tileSize;
-			if(desty < 0)
-			{
-				srcy = (-desty / zoom);
-				srch -= srcy;
-				desty = 0;
-				desth = (srch * zoom);
-			}
-			if(desty + desth > h)
-			{
-				desth = h - desty;
-				srch = (desth / zoom);
-			}
-
-			if(current_x <= 64768 && current_y <= 64768)
-			{
-				AutomapArea* area = getArea(SDL_static_cast(Uint16, current_x), SDL_static_cast(Uint16, current_y), m_position.z);
-				if(area)
-				{
-					area->render(x + destx, y + desty, destw, desth, srcx, srcy, srcw, srch);
-					cachedAreas.push_back(area);
-				}
-			}
-		}
-	}
-
-	//mark where the player is
-	if(m_centerPosition.z == m_position.z && m_centerPosition.x >= x1 && m_centerPosition.x <= x2 && m_centerPosition.y >= y1 && m_centerPosition.y <= y2)
-	{
-		Sint32 posX = x + m_diff - 3 + (m_centerPosition.x - x1) * zoom;
-		Sint32 posY = y + m_diff - 3 + (m_centerPosition.y - y1) * zoom;
-		renderer->fillRectangle(posX + 2, posY, 2, 6, 255, 255, 255, 255);
-		renderer->fillRectangle(posX, posY + 2, 6, 2, 255, 255, 255, 255);
 	}
 	for(std::vector<AutomapArea*>::iterator it = cachedAreas.begin(), end = cachedAreas.end(); it != end; ++it)
-		(*it)->renderMarks(m_zoom, m_diff, x, y, x1, y1, x2, y2);
+		(*it)->renderMarks(zoom, cx, cy, x, y, w, h);
 	renderer->disableClipRect();
 }
 
@@ -439,28 +374,20 @@ Uint8 Automap::getSpeed(const Position& pos)
 
 void Automap::setZoom(Sint32 zoom)
 {
+	// The original's zoom values; anything else (nothing saved yet) starts at 1 pixel per square
+	if(zoom != 1 && zoom != 2 && zoom != 4 && zoom != 8)
+		zoom = 2;
 	m_zoom = zoom;
-	if(m_zoom < 1)
-		m_zoom = 1;
-	else if(m_zoom > 8)
-		m_zoom = 8;
-	m_diff = m_zoom / 2;
 }
 
 void Automap::zoomOut()
 {
 	if(m_zoom > 1)
-	{
 		m_zoom /= 2;
-		m_diff = m_zoom / 2;
-	}
 }
 
 void Automap::zoomIn()
 {
 	if(m_zoom < 8)
-	{
 		m_zoom *= 2;
-		m_diff = m_zoom / 2;
-	}
 }

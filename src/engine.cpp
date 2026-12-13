@@ -367,7 +367,7 @@ void Engine::loadCFG()
 
 		data = cfg.fetchKey("LastMotD");
 		m_motdNumber = SDL_static_cast(Uint32, SDL_strtoul(data.c_str(), NULL, 10));
-		data = cfg.fetchKey("AutomapZoom");
+		data = cfg.fetchKey("AutomapZoom772"); // the original's zoom values (before: pixels per square)
 		g_game.minimapSetZoom(SDL_static_cast(Sint32, SDL_strtol(data.c_str(), NULL, 10)));
 		data = cfg.fetchKey("ConsoleHeight");
 		m_consoleHeight = SDL_static_cast(Sint32, SDL_strtol(data.c_str(), NULL, 10));
@@ -725,7 +725,7 @@ void Engine::saveCFG()
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%u", m_motdNumber);
 		cfg.insertKey("LastMotD", std::string(g_buffer, SDL_static_cast(size_t, len)));
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%u", g_game.minimapGetZoom());
-		cfg.insertKey("AutomapZoom", std::string(g_buffer, SDL_static_cast(size_t, len)));
+		cfg.insertKey("AutomapZoom772", std::string(g_buffer, SDL_static_cast(size_t, len)));
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%d", m_consoleHeight);
 		cfg.insertKey("ConsoleHeight", std::string(g_buffer, SDL_static_cast(size_t, len)));
 
