@@ -338,7 +338,8 @@ void Automap::render(Sint32 x, Sint32 y, Sint32 w, Sint32 h)
 	getViewCentre(cx, cy);
 	cacheAreas(cx, cy, w, h, x, y, true);
 
-	//mark where the player is: a white cross on the player's square
+	//mark where the player is: a white cross on the player's square, as in the original a small
+	//plus (3 pixels, 1 thick) at 1/2 and 1 pixel per square and a 6-pixel cross 2 thick when closer
 	if(m_centerPosition.z == m_position.z)
 	{
 		Sint32 px = automapPixel(SDL_static_cast(Sint32, m_centerPosition.x), cx, zoom, w / 2);
@@ -347,8 +348,16 @@ void Automap::render(Sint32 x, Sint32 y, Sint32 w, Sint32 h)
 		{
 			px += x;
 			py += y;
-			renderer->fillRectangle(px - 3, py - 1, 6, 2, 255, 255, 255, 255);
-			renderer->fillRectangle(px - 1, py - 3, 2, 6, 255, 255, 255, 255);
+			if(zoom < 3)
+			{
+				renderer->fillRectangle(px - 1, py, 3, 1, 255, 255, 255, 255);
+				renderer->fillRectangle(px, py - 1, 1, 3, 255, 255, 255, 255);
+			}
+			else
+			{
+				renderer->fillRectangle(px - 3, py - 1, 6, 2, 255, 255, 255, 255);
+				renderer->fillRectangle(px - 1, py - 3, 2, 6, 255, 255, 255, 255);
+			}
 		}
 	}
 	for(std::vector<AutomapArea*>::iterator it = cachedAreas.begin(), end = cachedAreas.end(); it != end; ++it)
