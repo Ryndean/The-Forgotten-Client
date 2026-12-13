@@ -26,10 +26,35 @@ LightSystem g_light;
 
 extern Engine g_engine;
 
+//The shown world light moves one step towards the server's value per second
+static const Uint32 LIGHT_FADE_STEP_TIME = 1000;
+
+static bool fadeLightValue(Sint32& shown, Sint32 target, Sint32 steps)
+{
+	if(shown < target)
+	{
+		shown = UTIL_min<Sint32>(shown + steps, target);
+		return true;
+	}
+	else if(shown > target)
+	{
+		shown = UTIL_max<Sint32>(shown - steps, target);
+		return true;
+	}
+	return false;
+}
+
 LightSystem::LightSystem()
 {
 	m_light[0] = 0;
 	m_light[1] = 0;
+	for(Sint32 i = 0; i < 4; ++i)
+	{
+		m_targetLight[i] = 0;
+		m_shownLight[i] = 0;
+	}
+	m_targetLight[0] = -1;
+	m_fadeTicks = 0;
 
 	m_lightRed = 255;
 	m_lightGreen = 255;
@@ -41,7 +66,49 @@ void LightSystem::setGlobalLight(Uint16 intensity, Uint16 color, Uint8 z)
 {
 	m_light[0] = intensity;
 	m_light[1] = color;
+
+	Uint8 red, green, blue;
+	colorFrom8bit(SDL_static_cast(Uint8, color), red, green, blue);
+
+	//The first world light after login is shown at once, later ones fade in
+	bool showAtOnce = (m_targetLight[0] == -1);
+	m_targetLight[0] = SDL_static_cast(Sint32, UTIL_min<Uint16>(intensity, 255));
+	m_targetLight[1] = SDL_static_cast(Sint32, red);
+	m_targetLight[2] = SDL_static_cast(Sint32, green);
+	m_targetLight[3] = SDL_static_cast(Sint32, blue);
+	if(showAtOnce)
+	{
+		for(Sint32 i = 0; i < 4; ++i)
+			m_shownLight[i] = m_targetLight[i];
+		m_fadeTicks = SDL_GetTicks();
+	}
 	changeFloor(z);
+}
+
+void LightSystem::resetGlobalLight()
+{
+	m_targetLight[0] = -1;
+}
+
+bool LightSystem::fadeGlobalLight()
+{
+	Uint32 now = SDL_GetTicks();
+	Uint32 steps = (now - m_fadeTicks) / LIGHT_FADE_STEP_TIME;
+	if(steps == 0)
+		return false;
+
+	m_fadeTicks += steps * LIGHT_FADE_STEP_TIME;
+	if(m_targetLight[0] == -1)
+		return false;
+
+	Sint32 fadeSteps = SDL_static_cast(Sint32, UTIL_min<Uint32>(steps, 255));
+	bool changed = false;
+	for(Sint32 i = 0; i < 4; ++i)
+	{
+		if(fadeLightValue(m_shownLight[i], m_targetLight[i], fadeSteps))
+			changed = true;
+	}
+	return changed;
 }
 
 void LightSystem::changeFloor(Uint8 z)
@@ -50,11 +117,10 @@ void LightSystem::changeFloor(Uint8 z)
 	Sint32 red, green, blue, staticRed, staticGreen, staticBlue;
 	if(z <= GAME_PLAYER_FLOOR)
 	{
-		colorFrom8bit(SDL_static_cast(Uint8, m_light[1]), m_lightRed, m_lightGreen, m_lightBlue);
-		float ambientBrightness = (m_light[0] * inv255f);
-		red = SDL_static_cast(Sint32, m_lightRed * ambientBrightness);
-		green = SDL_static_cast(Sint32, m_lightGreen * ambientBrightness);
-		blue = SDL_static_cast(Sint32, m_lightBlue * ambientBrightness);
+		Sint32 ambientBrightness = m_shownLight[0];
+		red = (m_shownLight[1] * ambientBrightness) / 255;
+		green = (m_shownLight[2] * ambientBrightness) / 255;
+		blue = (m_shownLight[3] * ambientBrightness) / 255;
 		staticRed = 200;
 		staticGreen = 200;
 		staticBlue = 255;
@@ -149,7 +215,7 @@ void LightSystem::resetLightSource(Sint32 x, Sint32 y)
 
 void LightSystem::initLightMap(Sint32 offsetX, Sint32 offsetY, Uint8 floorZ)
 {
-	if(g_engine.getAmbientLight() != m_lightAmbient)
+	if(fadeGlobalLight() || g_engine.getAmbientLight() != m_lightAmbient)
 		changeFloor(floorZ);
 
 	for(Sint32 i = 0; i < (GAME_MAP_WIDTH * GAME_MAP_HEIGHT); ++i)

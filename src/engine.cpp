@@ -41,6 +41,7 @@
 #include "creature.h"
 #include "game.h"
 #include "config.h"
+#include "light.h"
 
 #include "GUI_Elements/GUI_Window.h"
 #include "GUI_Elements/GUI_Panel.h"
@@ -67,6 +68,7 @@ extern Connection* g_connection;
 extern GUI_Log g_logger;
 extern Game g_game;
 extern Chat g_chat;
+extern LightSystem g_light;
 
 extern bool g_running;
 extern bool g_inited;
@@ -5016,6 +5018,7 @@ void Engine::processGameStart()
 	g_chat.gameStart();
 	g_game.reset();
 	g_game.resetPlayerExperienceTable();
+	g_light.resetGlobalLight();
 	clearWindows();
 	clearPanels();
 	checkReleaseQueue();

@@ -38,6 +38,7 @@ class LightSystem
 		LightSystem& operator=(LightSystem&&) = delete;
 
 		void setGlobalLight(Uint16 intensity, Uint16 color, Uint8 z);
+		void resetGlobalLight();
 		void changeFloor(Uint8 z);
 
 		void addLightSource(Sint32 x, Sint32 y, Uint16 light[2]);
@@ -51,11 +52,18 @@ class LightSystem
 		SDL_INLINE LightMap* getLightMap() {return m_lightMap;}
 
 	protected:
+		bool fadeGlobalLight();
+
 		LightMap m_lightMap[GAME_MAP_WIDTH * GAME_MAP_HEIGHT];
 
 		Sint32 m_offsetX;
 		Sint32 m_offsetY;
 		Uint16 m_light[2];
+
+		//World light: the server's value, and the shown value that fades towards it
+		Sint32 m_targetLight[4];
+		Sint32 m_shownLight[4];
+		Uint32 m_fadeTicks;
 
 		Uint8 m_lightAmbient;
 		Uint8 m_lightRed;
