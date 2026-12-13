@@ -187,10 +187,10 @@ void LightSystem::addLightSource(Sint32 x, Sint32 y, Uint16 light[2])
 			#endif
 			if(distance > 0.0f)
 			{
-				distance = UTIL_min<float>(distance, 1.0f);
-				m_lightMap[index].r = UTIL_max<Uint8>(m_lightMap[index].r, SDL_static_cast(Uint8, r * distance));
-				m_lightMap[index].g = UTIL_max<Uint8>(m_lightMap[index].g, SDL_static_cast(Uint8, g * distance));
-				m_lightMap[index].b = UTIL_max<Uint8>(m_lightMap[index].b, SDL_static_cast(Uint8, b * distance));
+				//Close to a strong light its colour brightens towards white, each part up to 255
+				m_lightMap[index].r = UTIL_max<Uint8>(m_lightMap[index].r, SDL_static_cast(Uint8, UTIL_min<float>(r * distance, 255.0f)));
+				m_lightMap[index].g = UTIL_max<Uint8>(m_lightMap[index].g, SDL_static_cast(Uint8, UTIL_min<float>(g * distance, 255.0f)));
+				m_lightMap[index].b = UTIL_max<Uint8>(m_lightMap[index].b, SDL_static_cast(Uint8, UTIL_min<float>(b * distance, 255.0f)));
 			}
 			++index;
 		} while(++i < x_end);
