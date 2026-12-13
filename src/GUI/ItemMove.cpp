@@ -29,7 +29,7 @@
 #include "../GUI_Elements/GUI_Label.h"
 #include "ItemMove.h"
 
-#define ITEM_MOVE_TITLE "Move Items"
+#define ITEM_MOVE_TITLE "Move Objects"
 #define ITEM_MOVE_WIDTH 245
 #define ITEM_MOVE_HEIGHT 130
 #define ITEM_MOVE_CANCEL_EVENTID 1000
