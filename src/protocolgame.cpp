@@ -2840,7 +2840,7 @@ void ProtocolGame::parseRuleViolationCancel(InputMessage& msg)
 
 void ProtocolGame::parseRuleViolationLock(InputMessage&)
 {
-
+	g_game.processRuleViolationLock();
 }
 
 void ProtocolGame::parseOpenOwnChannel(InputMessage& msg)

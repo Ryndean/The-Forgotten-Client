@@ -588,6 +588,8 @@ void Chat::leaveChannel(Uint32 channelId)
 
 	if(channelId == CHANNEL_ID_NPC)
 		g_game.sendCloseNPCChannel();
+	else if(channelId == CHANNEL_ID_RVR)
+		g_game.sendCancelRuleViolation();//Closing the report's tab withdraws the report, as in the 7.72 client
 	else if(!alreadyClosed)
 		g_game.sendCloseChannel(SDL_static_cast(Uint16, channelId));
 
@@ -785,6 +787,8 @@ void Chat::sendMessage()
 	}
 	else if(channelId == CHANNEL_ID_NPC)
 		mode = MessageNpcTo;
+	else if(channelId == CHANNEL_ID_RVR)
+		mode = MessageRVRContinue;//Text in the report's tab goes to the gamemaster handling it
 	else if(channelId != CHANNEL_ID_DEFAULT && channelId != CHANNEL_ID_SERVERLOG)
 		mode = MessageChannel;
 
@@ -900,6 +904,7 @@ void Chat::sendMessage()
 		}
 		break;
 		case MessageNpcTo:
+		case MessageRVRContinue:
 		{
 			addChannelMessage(channelId, mode, 0, g_game.getPlayerName(), g_game.getPlayerLevel(), message, time(NULL));
 			g_game.sendSay(mode, 0, receiver, message);
@@ -907,6 +912,27 @@ void Chat::sendMessage()
 		break;
 		default: break;
 	}
+}
+
+void Chat::sendRuleViolationReport(const std::string& text)
+{
+	//As in the 7.72 client: the report gets its own tab, which shows what was sent and asks to wait for
+	//a gamemaster. Only one report at a time; closing the tab withdraws it.
+	if(text.empty())
+		return;
+
+	if(getChannel(CHANNEL_ID_RVR))
+	{
+		setCurrentChannel(CHANNEL_ID_RVR);
+		g_game.processTextMessage(MessageFailure, "You have already submitted a request. Please be patient.");
+		return;
+	}
+
+	openChannel(CHANNEL_ID_RVR, CHANNEL_NAME_RVR, false, true);
+	setCurrentChannel(CHANNEL_ID_RVR);
+	addChannelMessage(CHANNEL_ID_RVR, MessageRVRContinue, 0, g_game.getPlayerName(), g_game.getPlayerLevel(), text, time(NULL));
+	addChannelMessage(CHANNEL_ID_RVR, MessageWarning, 0, "", 0, "Please wait patiently for a gamemaster to reply.", time(NULL));
+	g_game.sendSay(MessageRVRChannel, 0, "", text);
 }
 
 Channel* Chat::getPrivateChannel(const std::string& receiver)

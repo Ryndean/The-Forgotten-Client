@@ -117,6 +117,7 @@ class Game
 		void processChannelList(std::vector<ChannelDetail>& channels);
 		void processOpenChannel(Uint16 channelId, const std::string& channelName);
 		void processOpenPrivateChannel(const std::string& receiver);
+		void processRuleViolationLock();
 		void processOpenOwnPrivateChannel(Uint16 channelId, const std::string& channelName);
 		void processCloseChannel(Uint16 channelId);
 		void processQuestLog(Uint32 questId, std::vector<QuestLogDetail>& questLogElements);
@@ -138,6 +139,7 @@ class Game
 		void sendCloseChannel(Uint16 channelId);
 		void sendOpenPrivateChannel(const std::string& receiver);
 		void sendCloseNPCChannel();
+		void sendCancelRuleViolation();
 		void sendChannelInvite(const std::string& target, Uint16 channelId);
 		void sendChannelExclude(const std::string& target, Uint16 channelId);
 		void sendOpenQuestLog();

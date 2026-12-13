@@ -121,6 +121,7 @@ class Chat
 		void onRMouseUp(iRect& rect, Sint32 x, Sint32 y);
 		void onWheel(iRect& rect, Sint32 x, Sint32 y, bool wheelUP);
 		void onMouseMove(iRect& rect, Sint32 x, Sint32 y);
+		void sendRuleViolationReport(const std::string& text);
 		void render(iRect& rect);
 
 	protected:

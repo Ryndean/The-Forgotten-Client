@@ -902,6 +902,12 @@ void Game::processOpenPrivateChannel(const std::string& receiver)
 	g_chat.openPrivateChannel(receiver);
 }
 
+void Game::processRuleViolationLock()
+{
+	//A gamemaster closed our rule violation report; shown in its tab only, as in the 7.72 client
+	g_chat.addChannelMessage(CHANNEL_ID_RVR, MessageWarning, 0, "", 0, "Your request has been closed.", time(NULL));
+}
+
 void Game::processOpenOwnPrivateChannel(Uint16 channelId, const std::string& channelName)
 {
 	g_chat.setOwnPrivateChannel(SDL_static_cast(Uint32, channelId));
@@ -1073,6 +1079,16 @@ void Game::sendCloseNPCChannel()
 		ProtocolGame* game = GET_SAFE_PROTOCOLGAME;
 		if(game && game->canPerformAction())
 			game->sendCloseNPCChannel();
+	}
+}
+
+void Game::sendCancelRuleViolation()
+{
+	if(g_engine.isIngame())
+	{
+		ProtocolGame* game = GET_SAFE_PROTOCOLGAME;
+		if(game && game->canPerformAction())
+			game->sendCancelRuleViolationChannel();
 	}
 }
 
