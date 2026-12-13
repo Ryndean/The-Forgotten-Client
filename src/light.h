@@ -24,6 +24,8 @@
 
 #include "defines.h"
 
+class Tile;
+
 class LightSystem
 {
 	public:
@@ -41,6 +43,7 @@ class LightSystem
 		void resetGlobalLight();
 		void changeFloor(Uint8 z);
 
+		void setLightFloor(Tile* floorTiles[GAME_MAP_HEIGHT][GAME_MAP_WIDTH]) {m_floorTiles = floorTiles;}
 		void addLightSource(Sint32 x, Sint32 y, Uint16 light[2]);
 		void setLightSource(Sint32 x, Sint32 y, float brightness);
 		void resetLightSource(Sint32 x, Sint32 y);
@@ -55,6 +58,9 @@ class LightSystem
 		bool fadeGlobalLight();
 
 		LightMap m_lightMap[GAME_MAP_WIDTH * GAME_MAP_HEIGHT];
+
+		//Tiles of the floor being drawn; its lights are dimmed on squares without ground
+		Tile* (*m_floorTiles)[GAME_MAP_WIDTH];
 
 		Sint32 m_offsetX;
 		Sint32 m_offsetY;

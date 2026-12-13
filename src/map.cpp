@@ -182,6 +182,7 @@ void Map::render()
 	Sint32 z = m_cachedLastVisibleFloor;
 	do
 	{
+		g_light.setLightFloor(m_tiles[z]);
 		if(g_engine.getLightMode() != CLIENT_LIGHT_MODE_NONE && z != m_cachedLastVisibleFloor)
 		{
 			Sint32 y = 0;
@@ -277,6 +278,7 @@ void Map::render()
 			}
 		}
 	} while(--z >= m_cachedFirstVisibleFloor);
+	g_light.setLightFloor(NULL);
 	if(g_engine.getLightMode() != CLIENT_LIGHT_MODE_NONE)
 	{
 		if(g_engine.getLevelSeparator() != 100)

@@ -21,6 +21,7 @@
 
 #include "light.h"
 #include "engine.h"
+#include "tile.h"
 
 LightSystem g_light;
 
@@ -55,6 +56,7 @@ LightSystem::LightSystem()
 	}
 	m_targetLight[0] = -1;
 	m_fadeTicks = 0;
+	m_floorTiles = NULL;
 
 	m_lightRed = 255;
 	m_lightGreen = 255;
@@ -169,6 +171,9 @@ void LightSystem::addLightSource(Sint32 x, Sint32 y, Uint16 light[2])
 	Sint32 x_end = UTIL_min<Sint32>(x + rad + (offsetX > 0 ? 1 : 0), GAME_MAP_WIDTH);
 	Sint32 y_start = UTIL_max<Sint32>(y - rad, 0);
 	Sint32 y_end = UTIL_min<Sint32>(y + rad + (offsetY > 0 ? 1 : 0), GAME_MAP_HEIGHT);
+	if(x_start >= x_end || y_start >= y_end)
+		return;
+
 	Sint32 j = y_start;
 	do
 	{
@@ -187,6 +192,10 @@ void LightSystem::addLightSource(Sint32 x, Sint32 y, Uint16 light[2])
 			#endif
 			if(distance > 0.0f)
 			{
+				//On a square without ground on the light's own floor the light is a fifth weaker
+				if(m_floorTiles && (!m_floorTiles[j][i] || !m_floorTiles[j][i]->hasGround()))
+					distance *= 0.8f;
+
 				//Close to a strong light its colour brightens towards white, each part up to 255
 				m_lightMap[index].r = UTIL_max<Uint8>(m_lightMap[index].r, SDL_static_cast(Uint8, UTIL_min<float>(r * distance, 255.0f)));
 				m_lightMap[index].g = UTIL_max<Uint8>(m_lightMap[index].g, SDL_static_cast(Uint8, UTIL_min<float>(g * distance, 255.0f)));
