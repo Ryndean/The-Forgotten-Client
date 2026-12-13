@@ -503,14 +503,31 @@ void GUI_Icons::onMouseMove(Sint32 x, Sint32 y, bool isInsideParent)
 	std::vector<HoverIcon> icons;
 
 	Uint32 playerIcons = g_game.getIcons();
+	// The real 7.72 client's order: poison, burning, magic shield, paralysed, skull, fight
+	// (logout block), drunk, energy, haste. Icons it doesn't have come after those
+	Creature* localPlayer = g_map.getLocalCreature();
 	if(playerIcons & ICON_POISON)     icons.push_back({0,0,0,0, "You are poisoned"});
 	if(playerIcons & ICON_BURN)       icons.push_back({0,0,0,0, "You are burning"});
-	if(playerIcons & ICON_ENERGY)     icons.push_back({0,0,0,0, "You are electrified"});
+	if(playerIcons & ICON_MANASHIELD) icons.push_back({0,0,0,0, "You are protected by a magic shield"});
+	if(playerIcons & ICON_PARALYZE)   icons.push_back({0,0,0,0, "You are paralysed"});
+	if(localPlayer)
+	{
+		Uint8 playerSkull = localPlayer->getSkull();
+		switch(playerSkull)
+		{
+			case SKULL_YELLOW: icons.push_back({0,0,0,0, "You may be attacked by other players"}); break;
+			case SKULL_GREEN:  icons.push_back({0,0,0,0, "You are a member of a party"}); break;
+			case SKULL_WHITE:  icons.push_back({0,0,0,0, "You have attacked an unmarked player"}); break;
+			case SKULL_RED:    icons.push_back({0,0,0,0, "You have killed too many unmarked players"}); break;
+			case SKULL_BLACK:  icons.push_back({0,0,0,0, "You have excessively killed unmarked players"}); break;
+			case SKULL_ORANGE: icons.push_back({0,0,0,0, "You may suffer revenge from your former victim"}); break;
+			default: break;
+		}
+	}
 	if(playerIcons & ICON_SWORDS)     icons.push_back({0,0,0,0, "You may not logout during a fight"});
 	if(playerIcons & ICON_DRUNK)      icons.push_back({0,0,0,0, "You are drunk"});
-	if(playerIcons & ICON_MANASHIELD) icons.push_back({0,0,0,0, "You are protected by a magic shield"});
+	if(playerIcons & ICON_ENERGY)     icons.push_back({0,0,0,0, "You are electrified"});
 	if(playerIcons & ICON_HASTE)      icons.push_back({0,0,0,0, "You are hasted"});
-	if(playerIcons & ICON_PARALYZE)   icons.push_back({0,0,0,0, "You are paralysed"});
 	if(playerIcons & ICON_DROWNING)   icons.push_back({0,0,0,0, "You are drowning"});
 	if(playerIcons & ICON_FREEZING)   icons.push_back({0,0,0,0, "You are freezing"});
 	if(playerIcons & ICON_DAZZLED)    icons.push_back({0,0,0,0, "You are dazzled"});
@@ -523,23 +540,10 @@ void GUI_Icons::onMouseMove(Sint32 x, Sint32 y, bool isInsideParent)
 	if(playerIcons & ICON_INTENSEHEX) icons.push_back({0,0,0,0, "You are suffering from an intense hex (reduces damage output, reduces received healing)"});
 	if(playerIcons & ICON_GREATEREHEX)icons.push_back({0,0,0,0, "You are suffering from a greater hex (reduces maximum hit points, reduces damage output, reduces received healing)"});
 
-	Creature* localPlayer = g_map.getLocalCreature();
 	if(localPlayer)
 	{
 		if(g_game.hasGameFeature(GAME_FEATURE_REGENERATION_TIME) && g_game.getPlayerRegeneration() == 0)
 			icons.push_back({0,0,0,0, "You are hungry"});
-
-		Uint8 playerSkull = localPlayer->getSkull();
-		switch(playerSkull)
-		{
-			case SKULL_YELLOW: icons.push_back({0,0,0,0, "You may be attacked by other players"}); break;
-			case SKULL_GREEN:  icons.push_back({0,0,0,0, "You are a member of a party"}); break;
-			case SKULL_WHITE:  icons.push_back({0,0,0,0, "You have attacked an unmarked player"}); break;
-			case SKULL_RED:    icons.push_back({0,0,0,0, "You have killed too many unmarked players"}); break;
-			case SKULL_BLACK:  icons.push_back({0,0,0,0, "You have excessively killed unmarked players"}); break;
-			case SKULL_ORANGE: icons.push_back({0,0,0,0, "You may suffer revenge from your former victim"}); break;
-			default: break;
-		}
 
 		Uint8 playerEmblem = localPlayer->getEmblem();
 		if(playerEmblem != GUILDEMBLEM_NONE && playerEmblem <= GUILDEMBLEM_NEUTRAL)
@@ -571,14 +575,31 @@ void GUI_Icons::render()
 	std::vector<IconEntry> icons;
 
 	Uint32 playerIcons = g_game.getIcons();
+	// The real 7.72 client's order: poison, burning, magic shield, paralysed, skull, fight
+	// (logout block), drunk, energy, haste. Icons it doesn't have come after those
+	Creature* localPlayer = g_map.getLocalCreature();
 	if(playerIcons & ICON_POISON)      icons.push_back({GUI_UI_STATUS_POISON_X,      GUI_UI_STATUS_POISON_Y,      GUI_UI_STATUS_POISON_W,      GUI_UI_STATUS_POISON_H});
 	if(playerIcons & ICON_BURN)        icons.push_back({GUI_UI_STATUS_BURN_X,        GUI_UI_STATUS_BURN_Y,        GUI_UI_STATUS_BURN_W,        GUI_UI_STATUS_BURN_H});
-	if(playerIcons & ICON_ENERGY)      icons.push_back({GUI_UI_STATUS_ENERGY_X,      GUI_UI_STATUS_ENERGY_Y,      GUI_UI_STATUS_ENERGY_W,      GUI_UI_STATUS_ENERGY_H});
+	if(playerIcons & ICON_MANASHIELD)  icons.push_back({GUI_UI_STATUS_MANASHIELD_X,  GUI_UI_STATUS_MANASHIELD_Y,  GUI_UI_STATUS_MANASHIELD_W,  GUI_UI_STATUS_MANASHIELD_H});
+	if(playerIcons & ICON_PARALYZE)    icons.push_back({GUI_UI_STATUS_PARALYZE_X,    GUI_UI_STATUS_PARALYZE_Y,    GUI_UI_STATUS_PARALYZE_W,    GUI_UI_STATUS_PARALYZE_H});
+	if(localPlayer)
+	{
+		Uint8 playerSkull = localPlayer->getSkull();
+		switch(playerSkull)
+		{
+			case SKULL_YELLOW: icons.push_back({GUI_UI_STATUS_YELLOWSKULL_X, GUI_UI_STATUS_YELLOWSKULL_Y, GUI_UI_STATUS_YELLOWSKULL_W, GUI_UI_STATUS_YELLOWSKULL_H}); break;
+			case SKULL_GREEN:  icons.push_back({GUI_UI_STATUS_GREENSKULL_X,  GUI_UI_STATUS_GREENSKULL_Y,  GUI_UI_STATUS_GREENSKULL_W,  GUI_UI_STATUS_GREENSKULL_H});  break;
+			case SKULL_WHITE:  icons.push_back({GUI_UI_STATUS_WHITESKULL_X,  GUI_UI_STATUS_WHITESKULL_Y,  GUI_UI_STATUS_WHITESKULL_W,  GUI_UI_STATUS_WHITESKULL_H});  break;
+			case SKULL_RED:    icons.push_back({GUI_UI_STATUS_REDSKULL_X,    GUI_UI_STATUS_REDSKULL_Y,    GUI_UI_STATUS_REDSKULL_W,    GUI_UI_STATUS_REDSKULL_H});    break;
+			case SKULL_BLACK:  icons.push_back({GUI_UI_STATUS_BLACKSKULL_X,  GUI_UI_STATUS_BLACKSKULL_Y,  GUI_UI_STATUS_BLACKSKULL_W,  GUI_UI_STATUS_BLACKSKULL_H});  break;
+			case SKULL_ORANGE: icons.push_back({GUI_UI_STATUS_ORANGOSKULL_X, GUI_UI_STATUS_ORANGOSKULL_Y, GUI_UI_STATUS_ORANGOSKULL_W, GUI_UI_STATUS_ORANGOSKULL_H}); break;
+			default: break;
+		}
+	}
 	if(playerIcons & ICON_SWORDS)      icons.push_back({GUI_UI_STATUS_SWORDS_X,      GUI_UI_STATUS_SWORDS_Y,      GUI_UI_STATUS_SWORDS_W,      GUI_UI_STATUS_SWORDS_H});
 	if(playerIcons & ICON_DRUNK)       icons.push_back({GUI_UI_STATUS_DRUNK_X,       GUI_UI_STATUS_DRUNK_Y,       GUI_UI_STATUS_DRUNK_W,       GUI_UI_STATUS_DRUNK_H});
-	if(playerIcons & ICON_MANASHIELD)  icons.push_back({GUI_UI_STATUS_MANASHIELD_X,  GUI_UI_STATUS_MANASHIELD_Y,  GUI_UI_STATUS_MANASHIELD_W,  GUI_UI_STATUS_MANASHIELD_H});
+	if(playerIcons & ICON_ENERGY)      icons.push_back({GUI_UI_STATUS_ENERGY_X,      GUI_UI_STATUS_ENERGY_Y,      GUI_UI_STATUS_ENERGY_W,      GUI_UI_STATUS_ENERGY_H});
 	if(playerIcons & ICON_HASTE)       icons.push_back({GUI_UI_STATUS_HASTE_X,       GUI_UI_STATUS_HASTE_Y,       GUI_UI_STATUS_HASTE_W,       GUI_UI_STATUS_HASTE_H});
-	if(playerIcons & ICON_PARALYZE)    icons.push_back({GUI_UI_STATUS_PARALYZE_X,    GUI_UI_STATUS_PARALYZE_Y,    GUI_UI_STATUS_PARALYZE_W,    GUI_UI_STATUS_PARALYZE_H});
 	if(playerIcons & ICON_DROWNING)    icons.push_back({GUI_UI_STATUS_DROWNING_X,    GUI_UI_STATUS_DROWNING_Y,    GUI_UI_STATUS_DROWNING_W,    GUI_UI_STATUS_DROWNING_H});
 	if(playerIcons & ICON_FREEZING)    icons.push_back({GUI_UI_STATUS_FREEZING_X,    GUI_UI_STATUS_FREEZING_Y,    GUI_UI_STATUS_FREEZING_W,    GUI_UI_STATUS_FREEZING_H});
 	if(playerIcons & ICON_DAZZLED)     icons.push_back({GUI_UI_STATUS_DAZZLED_X,     GUI_UI_STATUS_DAZZLED_Y,     GUI_UI_STATUS_DAZZLED_W,     GUI_UI_STATUS_DAZZLED_H});
@@ -591,23 +612,10 @@ void GUI_Icons::render()
 	if(playerIcons & ICON_INTENSEHEX)  icons.push_back({GUI_UI_STATUS_INTENSEHEX_X,  GUI_UI_STATUS_INTENSEHEX_Y,  GUI_UI_STATUS_INTENSEHEX_W,  GUI_UI_STATUS_INTENSEHEX_H});
 	if(playerIcons & ICON_GREATEREHEX) icons.push_back({GUI_UI_STATUS_GREATEREHEX_X, GUI_UI_STATUS_GREATEREHEX_Y, GUI_UI_STATUS_GREATEREHEX_W, GUI_UI_STATUS_GREATEREHEX_H});
 
-	Creature* localPlayer = g_map.getLocalCreature();
 	if(localPlayer)
 	{
 		if(g_game.hasGameFeature(GAME_FEATURE_REGENERATION_TIME) && g_game.getPlayerRegeneration() == 0)
 			icons.push_back({GUI_UI_STATUS_HUNGRY_X, GUI_UI_STATUS_HUNGRY_Y, GUI_UI_STATUS_HUNGRY_W, GUI_UI_STATUS_HUNGRY_H});
-
-		Uint8 playerSkull = localPlayer->getSkull();
-		switch(playerSkull)
-		{
-			case SKULL_YELLOW: icons.push_back({GUI_UI_STATUS_YELLOWSKULL_X, GUI_UI_STATUS_YELLOWSKULL_Y, GUI_UI_STATUS_YELLOWSKULL_W, GUI_UI_STATUS_YELLOWSKULL_H}); break;
-			case SKULL_GREEN:  icons.push_back({GUI_UI_STATUS_GREENSKULL_X,  GUI_UI_STATUS_GREENSKULL_Y,  GUI_UI_STATUS_GREENSKULL_W,  GUI_UI_STATUS_GREENSKULL_H});  break;
-			case SKULL_WHITE:  icons.push_back({GUI_UI_STATUS_WHITESKULL_X,  GUI_UI_STATUS_WHITESKULL_Y,  GUI_UI_STATUS_WHITESKULL_W,  GUI_UI_STATUS_WHITESKULL_H});  break;
-			case SKULL_RED:    icons.push_back({GUI_UI_STATUS_REDSKULL_X,    GUI_UI_STATUS_REDSKULL_Y,    GUI_UI_STATUS_REDSKULL_W,    GUI_UI_STATUS_REDSKULL_H});    break;
-			case SKULL_BLACK:  icons.push_back({GUI_UI_STATUS_BLACKSKULL_X,  GUI_UI_STATUS_BLACKSKULL_Y,  GUI_UI_STATUS_BLACKSKULL_W,  GUI_UI_STATUS_BLACKSKULL_H});  break;
-			case SKULL_ORANGE: icons.push_back({GUI_UI_STATUS_ORANGOSKULL_X, GUI_UI_STATUS_ORANGOSKULL_Y, GUI_UI_STATUS_ORANGOSKULL_W, GUI_UI_STATUS_ORANGOSKULL_H}); break;
-			default: break;
-		}
 
 		Uint8 playerEmblem = localPlayer->getEmblem();
 		if(playerEmblem != GUILDEMBLEM_NONE && playerEmblem <= GUILDEMBLEM_NEUTRAL)
