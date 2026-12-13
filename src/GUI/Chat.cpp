@@ -804,7 +804,8 @@ void Chat::sendMessage()
 		//#a, #d and $name$text are deprecated and not supported by any ots(?) so I don't see any point to implement them
 		if(message[0] == '#')
 		{
-			char command = message[1];
+			//Capital letters work too, as in the 7.72 client
+			char command = SDL_static_cast(char, SDL_tolower(SDL_static_cast(unsigned char, message[1])));
 			size_t found = message.find(' ', 2);
 			if(found != std::string::npos)
 				message = message.substr(found + 1);
