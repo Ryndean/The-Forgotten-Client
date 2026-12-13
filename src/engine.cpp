@@ -2330,7 +2330,21 @@ void Engine::onLMouseUp(Sint32 x, Sint32 y)
 			}
 
 			ClientActionData& actionData = g_engine.m_actionDataStructure[CLIENT_ACTION_FIRST];
-			if(topCreature)
+			if(topCreature && topCreature->isPlayer())
+			{
+				//Like the 7.72 client, nothing is aimed at a player directly: from the battle list it is
+				//refused, on the map it is aimed at the player's square
+				if(gPanel)
+					g_game.processTextMessage(MessageFailure, "You are not allowed to shoot directly on players.");
+				else
+				{
+					Position& position = topCreature->getCurrentPosition();
+					Tile* creatureTile = g_map.getTile(position);
+					if(creatureTile)
+						g_game.sendUseItemEx(Position(actionData.posX, actionData.posY, actionData.posZ), actionData.itemId, actionData.posStack, position, 0x63, SDL_static_cast(Uint8, creatureTile->getThingStackPos(topCreature)));
+				}
+			}
+			else if(topCreature)
 				g_game.sendUseOnCreature(Position(actionData.posX, actionData.posY, actionData.posZ), actionData.itemId, actionData.posStack, topCreature->getId());
 			else if(useThing)
 			{
