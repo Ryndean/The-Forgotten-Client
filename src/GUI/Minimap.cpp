@@ -138,27 +138,41 @@ void UTIL_createEditMark()
 	newTextBox->setMaxLength(100);
 	newTextBox->startEvents();
 	newWindow->addChild(newTextBox);
-	for(Uint8 i = MAPMARK_TICK, end = MAPMARK_GREENSOUTH; i <= end; ++i)
+	if(g_clientVersion < 800)
 	{
-		Uint8 flag = i;
-		if(flag == MAPMARK_REDNORTH)
-			flag = 7;
-		else if(flag == MAPMARK_REDEAST)
-			flag = 8;
-		else if(flag == MAPMARK_GREENNORTH)
-			flag = 9;
-		else if(flag == MAPMARK_REDSOUTH)
-			flag = 17;
-		else if(flag == MAPMARK_REDWEST)
-			flag = 18;
-		else if(flag == MAPMARK_GREENSOUTH)
-			flag = 19;
-		else if(flag >= MAPMARK_SHOVEL)
-			flag += 3;
+		// The 14 symbols of the 7.72 client, 7 per row 20 pixels apart. The six arrow marks came with
+		// newer clients: the 7.x Tibia.pic has no picture for them, so they showed as blank squares
+		for(Uint8 i = MAPMARK_TICK, end = MAPMARK_DOLLAR; i <= end; ++i)
+		{
+			GUI_MinimapFlag* newMinimapFlag = new GUI_MinimapFlag(iRect((SDL_static_cast(Sint32, i % 7) * 20) + 18, (SDL_static_cast(Sint32, i / 7) * 20) + 93, GUI_UI_ICON_TEXTURED_UP_W, GUI_UI_ICON_TEXTURED_UP_H), i);
+			newMinimapFlag->startEvents();
+			newWindow->addChild(newMinimapFlag);
+		}
+	}
+	else
+	{
+		for(Uint8 i = MAPMARK_TICK, end = MAPMARK_GREENSOUTH; i <= end; ++i)
+		{
+			Uint8 flag = i;
+			if(flag == MAPMARK_REDNORTH)
+				flag = 7;
+			else if(flag == MAPMARK_REDEAST)
+				flag = 8;
+			else if(flag == MAPMARK_GREENNORTH)
+				flag = 9;
+			else if(flag == MAPMARK_REDSOUTH)
+				flag = 17;
+			else if(flag == MAPMARK_REDWEST)
+				flag = 18;
+			else if(flag == MAPMARK_GREENSOUTH)
+				flag = 19;
+			else if(flag >= MAPMARK_SHOVEL)
+				flag += 3;
 
-		GUI_MinimapFlag* newMinimapFlag = new GUI_MinimapFlag(iRect((SDL_static_cast(Sint32, flag % 10) * 20) + 18, (SDL_static_cast(Sint32, flag / 10) * 20) + 93, GUI_UI_ICON_TEXTURED_UP_W, GUI_UI_ICON_TEXTURED_UP_H), i);
-		newMinimapFlag->startEvents();
-		newWindow->addChild(newMinimapFlag);
+			GUI_MinimapFlag* newMinimapFlag = new GUI_MinimapFlag(iRect((SDL_static_cast(Sint32, flag % 10) * 20) + 18, (SDL_static_cast(Sint32, flag / 10) * 20) + 93, GUI_UI_ICON_TEXTURED_UP_W, GUI_UI_ICON_TEXTURED_UP_H), i);
+			newMinimapFlag->startEvents();
+			newWindow->addChild(newMinimapFlag);
+		}
 	}
 	GUI_Button* newButton = new GUI_Button(iRect(EDIT_MARK_WIDTH - 56, EDIT_MARK_HEIGHT - 30, GUI_UI_BUTTON_43PX_GRAY_UP_W, GUI_UI_BUTTON_43PX_GRAY_UP_H), "Cancel", CLIENT_GUI_ESCAPE_TRIGGER);
 	newButton->setButtonEventCallback(&minimap_Events, EDIT_MARK_CANCEL_EVENTID);
