@@ -507,7 +507,7 @@ void GUI_Icons::onMouseMove(Sint32 x, Sint32 y, bool isInsideParent)
 	// (logout block), drunk, energy, haste. Icons it doesn't have come after those
 	Creature* localPlayer = g_map.getLocalCreature();
 	if(playerIcons & ICON_POISON)     icons.push_back({0,0,0,0, "You are poisoned"});
-	if(playerIcons & ICON_BURN)       icons.push_back({0,0,0,0, "You are burning"});
+	if(playerIcons & ICON_BURN)       icons.push_back({0,0,0,0, "You are on fire"});
 	if(playerIcons & ICON_MANASHIELD) icons.push_back({0,0,0,0, "You are protected by a magic shield"});
 	if(playerIcons & ICON_PARALYZE)   icons.push_back({0,0,0,0, "You are paralysed"});
 	if(localPlayer)
@@ -526,7 +526,7 @@ void GUI_Icons::onMouseMove(Sint32 x, Sint32 y, bool isInsideParent)
 	}
 	if(playerIcons & ICON_SWORDS)     icons.push_back({0,0,0,0, "You may not logout during a fight"});
 	if(playerIcons & ICON_DRUNK)      icons.push_back({0,0,0,0, "You are drunk"});
-	if(playerIcons & ICON_ENERGY)     icons.push_back({0,0,0,0, "You are electrified"});
+	if(playerIcons & ICON_ENERGY)     icons.push_back({0,0,0,0, "You are struck by magical energy"});
 	if(playerIcons & ICON_HASTE)      icons.push_back({0,0,0,0, "You are hasted"});
 	if(playerIcons & ICON_DROWNING)   icons.push_back({0,0,0,0, "You are drowning"});
 	if(playerIcons & ICON_FREEZING)   icons.push_back({0,0,0,0, "You are freezing"});
