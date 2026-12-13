@@ -136,7 +136,7 @@ void help_Events(Uint32 event, Sint32)
 		case HELP_MANUAL_EVENTID:
 		{
 			GUI_Window* pWindow = g_engine.getCurrentWindow();
-			if(pWindow && pWindow->getInternalID() == GUI_WINDOW_OPTIONS)
+			if(pWindow && pWindow->getInternalID() == GUI_WINDOW_HELP)
 			{
 				UTIL_OpenURL(HELP_MANUAL_BUTTON_LINK);
 				g_engine.removeWindow(pWindow);
@@ -146,7 +146,7 @@ void help_Events(Uint32 event, Sint32)
 		case HELP_FAQ_EVENTID:
 		{
 			GUI_Window* pWindow = g_engine.getCurrentWindow();
-			if(pWindow && pWindow->getInternalID() == GUI_WINDOW_OPTIONS)
+			if(pWindow && pWindow->getInternalID() == GUI_WINDOW_HELP)
 			{
 				UTIL_OpenURL(HELP_FAQ_BUTTON_LINK);
 				g_engine.removeWindow(pWindow);
