@@ -92,6 +92,7 @@ void Game::reset()
 	}
 	for(size_t i = 0; i < GAME_MAX_CONTAINERS; ++i)
 	{
+		m_containerRefreshPending[i] = false;
 		if(m_containers[i])
 		{
 			delete m_containers[i];
@@ -391,15 +392,18 @@ void Game::processDeath(Uint8 deathType, Uint8 penalty)
 
 void Game::processContainerOpen(Uint8 containerId, ItemUI* item, const std::string& name, Uint8 capacity, bool hasParent, bool canUseDepotSearch, bool isUnlocked, bool hasPages, Uint16 containerSize, Uint16 firstIndex, std::vector<ItemUI*>& itemVector)
 {
+	const bool refresh = (containerId < GAME_MAX_CONTAINERS && m_containerRefreshPending[containerId]);
 	processContainerClose(containerId);
 	m_containers[containerId] = new Container(containerId, item, name, capacity, hasParent, canUseDepotSearch, isUnlocked, hasPages, containerSize, firstIndex);
 	m_containers[containerId]->setItems(itemVector);
-	UTIL_createContainerWindow(containerId);
+	UTIL_createContainerWindow(containerId, refresh);
 }
 
 void Game::processContainerClose(Uint8 containerId)
 {
 	//Don't bother with ui - window will be automatically deleted or keeped(we need to maintain position if possible)
+	if(containerId < GAME_MAX_CONTAINERS)
+		m_containerRefreshPending[containerId] = false;
 	if(m_containers[containerId])
 	{
 		delete m_containers[containerId];
@@ -1544,7 +1548,11 @@ void Game::sendUpdateContainer(Uint8 containerId)
 	{
 		ProtocolGame* game = GET_SAFE_PROTOCOLGAME;
 		if(game && game->canPerformAction())
+		{
 			game->sendUpdateContainer(containerId);
+			if(containerId < GAME_MAX_CONTAINERS)
+				m_containerRefreshPending[containerId] = true;
+		}
 	}
 }
 

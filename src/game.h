@@ -350,6 +350,9 @@ class Game
 
 		ItemUI* m_inventoryItem[SLOT_LAST] = {};
 		Container* m_containers[GAME_MAX_CONTAINERS] = {};
+		// We asked the server to send this container again (after taking an item out of a full
+		// one): its next open is a refresh, so the window keeps its scroll position
+		bool m_containerRefreshPending[GAME_MAX_CONTAINERS] = {};
 
 		Uint64 m_playerExperience = 0;
 		double m_playerExpBonus = 0.0;

@@ -142,7 +142,7 @@ void UTIL_changeVipGroups(std::vector<VipGroups>& groups, Uint8 createGroupsLeft
 bool UTIL_haveVipPlayer(const std::string& name);
 
 //Container widget
-void UTIL_createContainerWindow(Uint8 index);
+void UTIL_createContainerWindow(Uint8 index, bool refresh = false);
 
 //Trade widget
 void UTIL_createTradeWindow(bool counter, const std::string& name, void* itemsData);

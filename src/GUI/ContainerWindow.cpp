@@ -338,7 +338,7 @@ void UTIL_recreateContainerWindow(Uint8 index, GUI_PanelWindow* pPanel)
 	}
 }
 
-void UTIL_createContainerWindow(Uint8 index)
+void UTIL_createContainerWindow(Uint8 index, bool refresh)
 {
 	Uint32 windowId = GUI_PANEL_WINDOW_CONTAINERS_START + SDL_static_cast(Uint32, index);
 	GUI_PanelWindow* pPanel = g_engine.getPanel(windowId);
@@ -346,9 +346,12 @@ void UTIL_createContainerWindow(Uint8 index)
 	{
 		//Let's keep our window position on screen, but scroll back to the top - this is a genuine
 		//(re)open (e.g. navigating to the parent/child container), not just a content refresh.
+		//A refresh we asked for (taking an item out of a full container makes the client ask the
+		//server for the container again, as the real 7.72 client does) keeps the scroll position:
+		//the real client jumps back to the top there, which players reported as annoying.
 		UTIL_recreateContainerWindow(index, pPanel);
 		GUI_ContainerContainer* pContainer = SDL_static_cast(GUI_ContainerContainer*, pPanel->getChild(CONTAINER_CONTAINER_EVENTID));
-		if(pContainer)
+		if(pContainer && !refresh)
 			pContainer->resetScrollBar();
 		return;
 	}
