@@ -223,6 +223,7 @@ class Game
 		void minimapCenter();
 		void minimapFloorDown();
 		void minimapFloorUp();
+		Sint32 minimapScrollStep();
 		void minimapScrollEast();
 		void minimapScrollNorth();
 		void minimapScrollSouth();

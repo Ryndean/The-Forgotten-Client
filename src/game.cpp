@@ -2401,28 +2401,35 @@ void Game::minimapFloorUp()
 	g_automap.setPosition(Position(pos.x, pos.y, pos.z - 1));
 }
 
+// One compass click or Alt+arrow scrolls 12 pixels at every zoom, as in the real 7.72 client:
+// 24 / zoom squares (24, 12, 6 or 3)
+Sint32 Game::minimapScrollStep()
+{
+	return 24 / g_automap.getZoom();
+}
+
 void Game::minimapScrollEast()
 {
 	Position& pos = g_automap.getPosition();
-	g_automap.setPosition(Position(pos.x + 5, pos.y, pos.z));
+	g_automap.setPosition(Position(SDL_static_cast(Uint16, pos.x + minimapScrollStep()), pos.y, pos.z));
 }
 
 void Game::minimapScrollNorth()
 {
 	Position& pos = g_automap.getPosition();
-	g_automap.setPosition(Position(pos.x, pos.y - 5, pos.z));
+	g_automap.setPosition(Position(pos.x, SDL_static_cast(Uint16, pos.y - minimapScrollStep()), pos.z));
 }
 
 void Game::minimapScrollSouth()
 {
 	Position& pos = g_automap.getPosition();
-	g_automap.setPosition(Position(pos.x, pos.y + 5, pos.z));
+	g_automap.setPosition(Position(pos.x, SDL_static_cast(Uint16, pos.y + minimapScrollStep()), pos.z));
 }
 
 void Game::minimapScrollWest()
 {
 	Position& pos = g_automap.getPosition();
-	g_automap.setPosition(Position(pos.x - 5, pos.y, pos.z));
+	g_automap.setPosition(Position(SDL_static_cast(Uint16, pos.x - minimapScrollStep()), pos.y, pos.z));
 }
 
 void Game::minimapZoomIn()
