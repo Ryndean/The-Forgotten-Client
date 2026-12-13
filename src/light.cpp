@@ -206,12 +206,15 @@ void LightSystem::addLightSource(Sint32 x, Sint32 y, Uint16 light[2])
 	} while(++j < y_end);
 }
 
-void LightSystem::setLightSource(Sint32 x, Sint32 y, float brightness)
+void LightSystem::dimLightMap(Uint8 percent)
 {
-	Sint32 index = ((y * GAME_MAP_WIDTH) + x);
-	m_lightMap[index].r = SDL_static_cast(Uint8, m_lightMap[index].r * brightness);
-	m_lightMap[index].g = SDL_static_cast(Uint8, m_lightMap[index].g * brightness);
-	m_lightMap[index].b = SDL_static_cast(Uint8, m_lightMap[index].b * brightness);
+	//Every square of the light map at this percent of its light; 80 is the 7.72 client's four fifths
+	for(Sint32 i = 0; i < (GAME_MAP_WIDTH * GAME_MAP_HEIGHT); ++i)
+	{
+		m_lightMap[i].r = SDL_static_cast(Uint8, (SDL_static_cast(Sint32, m_lightMap[i].r) * percent) / 100);
+		m_lightMap[i].g = SDL_static_cast(Uint8, (SDL_static_cast(Sint32, m_lightMap[i].g) * percent) / 100);
+		m_lightMap[i].b = SDL_static_cast(Uint8, (SDL_static_cast(Sint32, m_lightMap[i].b) * percent) / 100);
+	}
 }
 
 void LightSystem::resetLightSource(Sint32 x, Sint32 y, bool translucent)

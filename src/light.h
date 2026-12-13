@@ -45,7 +45,7 @@ class LightSystem
 
 		void setLightFloor(Tile* floorTiles[GAME_MAP_HEIGHT][GAME_MAP_WIDTH]) {m_floorTiles = floorTiles;}
 		void addLightSource(Sint32 x, Sint32 y, Uint16 light[2]);
-		void setLightSource(Sint32 x, Sint32 y, float brightness);
+		void dimLightMap(Uint8 percent);
 		void resetLightSource(Sint32 x, Sint32 y, bool translucent);
 		void setLightThroughFloorAbove(Sint32 x, Sint32 y);
 		void initLightMap(Sint32 offsetX, Sint32 offsetY, Uint8 floorZ);

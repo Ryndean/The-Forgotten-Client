@@ -128,7 +128,6 @@ class Map
 		Uint32 m_distanceEffectsTime = 0;
 
 		Sint32 m_cachedFirstVisibleGround[GAME_MAP_HEIGHT][GAME_MAP_WIDTH] = {};
-		Sint32 m_cachedFirstGrounds[GAME_MAP_HEIGHT][GAME_MAP_WIDTH] = {};
 		Sint32 m_cachedFirstFullGrounds[GAME_MAP_HEIGHT][GAME_MAP_WIDTH] = {};
 		Sint32 m_cachedLastVisibleFloor = 7;
 		Sint32 m_cachedFirstVisibleFloor = 0;

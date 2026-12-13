@@ -185,6 +185,12 @@ void Map::render()
 		g_light.setLightFloor(m_tiles[z]);
 		if(g_engine.getLightMode() != CLIENT_LIGHT_MODE_NONE)
 		{
+			//As in the 7.72 client, the light of the floors below yours is dimmed once, just before your own
+			//floor is drawn (so only when floors below it are drawn); lights on your floor and above keep their
+			//full strength. The Level Separator option sets the amount, by default the 7.72 client's 80%.
+			if(z == SDL_static_cast(Sint32, getCentralPosition().z) && z != m_cachedLastVisibleFloor && g_engine.getLevelSeparator() != 100)
+				g_light.dimLightMap(g_engine.getLevelSeparator());
+
 			//As in the 7.72 client, each floor above the deepest one starts every square that has ground
 			//again from the world light; a translucent square keeps a fifth less of the light from below.
 			//On floor 8 the world light shines through translucent surface squares (the sea) above.
@@ -268,36 +274,6 @@ void Map::render()
 		}
 	} while(--z >= m_cachedFirstVisibleFloor);
 	g_light.setLightFloor(NULL);
-	if(g_engine.getLightMode() != CLIENT_LIGHT_MODE_NONE)
-	{
-		if(g_engine.getLevelSeparator() != 100)
-		{
-			float brightness = g_engine.getLevelSeparator() / 100.f;
-			Sint32 y = 0;
-			do
-			{
-				Sint32 x = 0;
-				#if ((GAME_MAP_WIDTH % 2) == 0)//Check if we can unroll it by 2
-				do
-				{
-					if(m_cachedFirstGrounds[y][x + 0] > SDL_static_cast(Sint32, getCentralPosition().z))
-						g_light.setLightSource(x + 0, y, brightness);
-
-					if(m_cachedFirstGrounds[y][x + 1] > SDL_static_cast(Sint32, getCentralPosition().z))
-						g_light.setLightSource(x + 1, y, brightness);
-
-					x += 2;
-				} while(x < GAME_MAP_WIDTH);
-				#else
-				do
-				{
-					if(m_cachedFirstGrounds[y][x] > SDL_static_cast(Sint32, getCentralPosition().z))
-						g_light.setLightSource(x, y, brightness);
-				} while(++x < GAME_MAP_WIDTH);
-				#endif
-			} while(++y < GAME_MAP_HEIGHT);
-		}
-	}
 	renderer->endGameScene();
 }
 
@@ -1251,7 +1227,6 @@ void Map::updateCacheMap()
 		do
 		{
 			bool haveFirstVisibleGround = false;
-			bool haveFirstGrounds = false;
 			bool haveFirstFullGrounds = false;
 			Sint32 z = m_cachedFirstVisibleFloor;
 			do
@@ -1264,11 +1239,6 @@ void Map::updateCacheMap()
 						m_cachedFirstVisibleGround[y][x] = z;
 						haveFirstVisibleGround = true;
 					}
-					if(!haveFirstGrounds && tile->hasground())
-					{
-						m_cachedFirstGrounds[y][x] = z;
-						haveFirstGrounds = true;
-					}
 					if(!haveFirstFullGrounds && tile->isFullground())
 					{
 						m_cachedFirstFullGrounds[y][x] = z;
@@ -1279,9 +1249,6 @@ void Map::updateCacheMap()
 
 			if(!haveFirstVisibleGround)
 				m_cachedFirstVisibleGround[y][x] = m_cachedLastVisibleFloor;
-
-			if(!haveFirstGrounds)
-				m_cachedFirstGrounds[y][x] = m_cachedLastVisibleFloor;
 
 			if(!haveFirstFullGrounds)
 				m_cachedFirstFullGrounds[y][x] = m_cachedLastVisibleFloor;
