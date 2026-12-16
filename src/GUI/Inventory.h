@@ -60,7 +60,7 @@ class GUI_InventoryDropArea : public GUI_Element
 		void onMouseMove(Sint32 x, Sint32 y, bool isInsideParent);
 		void onLMouseUp(Sint32 x, Sint32 y);
 
-		void render() {}
+		void render();
 
 	protected:
 		bool m_selected = false;

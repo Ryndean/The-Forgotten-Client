@@ -4897,6 +4897,11 @@ void Engine::showContextMenu(GUI_ContextMenu* menu, Sint32 mouseX, Sint32 mouseY
 
 void Engine::showDescription(Sint32 mouseX, Sint32 mouseY, const std::string& description, Uint32 delay)
 {
+	// Not while an item is dragged: a drop is ignored while a tooltip exists, even one that isn't
+	// visible yet, so an item dropped on the Cap box of the minimised inventory was lost
+	if(m_actionData == CLIENT_ACTION_MOVEITEM)
+		return;
+
 	if(!m_description)
 		m_description = new GUI_Description();
 	m_description->setDisplay(mouseX, mouseY, description, delay);

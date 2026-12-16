@@ -671,6 +671,16 @@ void GUI_InventoryDropArea::onLMouseUp(Sint32, Sint32)
 	m_selected = false;
 }
 
+void GUI_InventoryDropArea::render()
+{
+	// White border while an item is held over it, as on the inventory slots. It lies just outside
+	// the box, so the pictures drawn after this don't cover it
+	if(m_selected && g_engine.getAction() != CLIENT_ACTION_MOVEITEM)
+		m_selected = false;
+	if(m_selected)
+		g_engine.getRender()->drawRectangle(m_tRect.x1 - 1, m_tRect.y1 - 1, m_tRect.x2 + 2, m_tRect.y2 + 2, 1, 255, 255, 255, 255);
+}
+
 void GUI_InventoryItem::onMouseMove(Sint32 x, Sint32 y, bool isInsideParent)
 {
 	if(g_engine.getAction() == CLIENT_ACTION_MOVEITEM)
