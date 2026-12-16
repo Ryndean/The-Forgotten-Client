@@ -435,8 +435,9 @@ enum ChaseMode : Uint8
 
 enum SecureMode : Uint8
 {
-	SECUREMODE_SECURE = 0,
-	SECUREMODE_UNSECURE = 1
+	//The values the server reads: 1 = secure, as the original client sends it
+	SECUREMODE_UNSECURE = 0,
+	SECUREMODE_SECURE = 1
 };
 
 enum PvPMode : Uint8

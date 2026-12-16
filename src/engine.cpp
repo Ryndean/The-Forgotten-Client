@@ -358,12 +358,13 @@ void Engine::loadCFG()
 		data = cfg.fetchKey("ChaseMode");
 		m_chaseMode = SDL_static_cast(Uint8, SDL_strtoul(data.c_str(), NULL, 10));
 		m_chaseMode = (m_chaseMode > CHASEMODE_FOLLOW ? CHASEMODE_STAND : m_chaseMode);
-		data = cfg.fetchKey("SecureMode");
-		m_secureMode = SDL_static_cast(Uint8, SDL_strtoul(data.c_str(), NULL, 10));
-		m_secureMode = (m_secureMode > SECUREMODE_UNSECURE ? SECUREMODE_SECURE : m_secureMode);
+		//"SecureMode" held the opposite values in older versions. Without the new key we start secure, so nobody
+		//attacks a player by accident after the update.
+		data = cfg.fetchKey("SecureFight");
+		m_secureMode = (data == "0" ? SECUREMODE_UNSECURE : SECUREMODE_SECURE);
 		data = cfg.fetchKey("PvpMode");
 		m_pvpMode = SDL_static_cast(Uint8, SDL_strtoul(data.c_str(), NULL, 10));
-		m_pvpMode = (m_pvpMode > PVPMODE_RED_FIST ? PVPMODE_DOVE : m_secureMode);
+		m_pvpMode = (m_pvpMode > PVPMODE_RED_FIST ? PVPMODE_DOVE : m_pvpMode);
 
 		data = cfg.fetchKey("LastMotD");
 		m_motdNumber = SDL_static_cast(Uint32, SDL_strtoul(data.c_str(), NULL, 10));
@@ -718,7 +719,7 @@ void Engine::saveCFG()
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%u", SDL_static_cast(Uint32, m_chaseMode));
 		cfg.insertKey("ChaseMode", std::string(g_buffer, SDL_static_cast(size_t, len)));
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%u", SDL_static_cast(Uint32, m_secureMode));
-		cfg.insertKey("SecureMode", std::string(g_buffer, SDL_static_cast(size_t, len)));
+		cfg.insertKey("SecureFight", std::string(g_buffer, SDL_static_cast(size_t, len)));
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%u", SDL_static_cast(Uint32, m_pvpMode));
 		cfg.insertKey("PvpMode", std::string(g_buffer, SDL_static_cast(size_t, len)));
 
