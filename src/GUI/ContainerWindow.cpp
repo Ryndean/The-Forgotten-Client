@@ -116,15 +116,22 @@ void container_Events(Uint32 event, Sint32 status)
 			GUI_PanelWindow* pPanel = g_engine.getPanel(GUI_PANEL_WINDOW_CONTAINERS_START + SDL_static_cast(Uint32, index));
 			if(pPanel)
 			{
-				if(event == CONTAINER_CLOSE_EVENTID)//If we got closed by server-side we don't need to send this packet
-					g_game.sendCloseContainer(index);
-
 				GUI_Panel* parent = pPanel->getParent();
 				if(!parent)
 					break;
 
 				parent->removePanel(pPanel);
 			}
+		}
+		break;
+		case CONTAINER_EXIT_WINDOW_EVENTID:
+		{
+			//The window is gone, whatever the reason (closed by the player, or removed because the side
+			//panels had no room for it): as in the real 7.72 client the server is told. Without this the
+			//server kept the container open, so the next click on that bag only closed it there and it
+			//took a second click to see it again. If the server closed it there is nothing to send.
+			if(g_game.findContainer(index))
+				g_game.sendCloseContainer(index);
 		}
 		break;
 		case CONTAINER_RESIZE_HEIGHT_EVENTID:

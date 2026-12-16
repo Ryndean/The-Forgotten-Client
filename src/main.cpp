@@ -771,7 +771,10 @@ int main(int argc, char* argv[])
 	}
 
 	if(g_connection)
+	{
 		delete g_connection;
+		g_connection = NULL; //terminate() deletes the windows, and a container window tells the server it closed
+	}
 
 	g_engine.terminate();
 	curl_global_cleanup();
