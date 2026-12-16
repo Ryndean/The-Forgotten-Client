@@ -1163,6 +1163,54 @@ std::pair<size_t, size_t> Chat::calculateChannelPages(iRect& rect)
 	return std::make_pair(lastPage, visibleTabs);
 }
 
+bool Chat::isDraggingTab()
+{
+	//The dragged tab is always the selected one. The drag ends with the mouse button, wherever it was
+	//released (a window can open in the meantime and take the release), or when another tab gets selected.
+	if(m_bTabDragging && (!(SDL_GetMouseState(NULL, NULL) & SDL_BUTTON_LMASK) || m_selectedChannel >= m_channels.size() || m_channels[m_selectedChannel].channelId != m_dragTabId))
+		m_bTabDragging = false;
+
+	return m_bTabDragging;
+}
+
+void Chat::dragTab(iRect& rect, Sint32 x)
+{
+	//As in the 7.72 client: the tab follows the mouse inside the strip and changes places with a
+	//neighbour once it covers more than half of it
+	size_t firstTab = m_currentPage;
+	size_t endTab = UTIL_min<size_t>(m_channels.size(), firstTab + calculateChannelPages(rect).second);
+	if(m_selectedChannel < firstTab || m_selectedChannel >= endTab)
+		return;
+
+	Sint32 tabWidth = chat_channelTabWidth(m_channels[m_selectedChannel]);
+	m_dragTabX = UTIL_max<Sint32>(0, UTIL_min<Sint32>(rect.x2 - 100 - tabWidth, x - m_dragTabGrab - rect.x1 - 18));
+
+	Sint32 tabX = 0;
+	for(size_t it = firstTab; it < m_selectedChannel; ++it)
+		tabX += chat_channelTabWidth(m_channels[it]);
+
+	while(m_selectedChannel > firstTab)
+	{
+		Sint32 previousWidth = chat_channelTabWidth(m_channels[m_selectedChannel - 1]);
+		if(m_dragTabX >= tabX - previousWidth + previousWidth / 2)
+			break;
+
+		std::swap(m_channels[m_selectedChannel], m_channels[m_selectedChannel - 1]);
+		tabX -= previousWidth;
+		--m_selectedChannel;
+	}
+	while(m_selectedChannel + 1 < endTab)
+	{
+		Sint32 nextWidth = chat_channelTabWidth(m_channels[m_selectedChannel + 1]);
+		if(m_dragTabX + tabWidth <= tabX + tabWidth + nextWidth / 2)
+			break;
+
+		std::swap(m_channels[m_selectedChannel], m_channels[m_selectedChannel + 1]);
+		tabX += nextWidth;
+		++m_selectedChannel;
+	}
+}
+
 void Chat::onTextInput(const char* textInput)
 {
 	Channel* selectedchannel = getCurrentChannel();
@@ -1291,6 +1339,13 @@ void Chat::onLMouseDown(iRect& rect, Sint32 x, Sint32 y)
 			if(irect.isPointInside(x, y))
 			{
 				m_selectedChannel = it;
+				if(it < m_currentPage + calculatedPages.second)//Not a tab cut off by the end of the strip
+				{
+					m_bTabDragging = true;
+					m_dragTabId = m_channels[it].channelId;
+					m_dragTabGrab = x - posX;
+					m_dragTabX = posX - rect.x1 - 18;
+				}
 				return;
 			}
 			posX += tabWidth;
@@ -1315,6 +1370,8 @@ void Chat::onLMouseUp(iRect&, Sint32 x, Sint32 y)
 {
 	if(m_bMouseResizing)
 		m_bMouseResizing = false;
+
+	m_bTabDragging = false;
 
 	Channel* selectedchannel = getCurrentChannel();
 	if(!selectedchannel)
@@ -1588,6 +1645,12 @@ void Chat::onMouseMove(iRect& rect, Sint32 x, Sint32 y)
 			g_actualCursor = CLIENT_CURSOR_RESIZENS;
 	}
 
+	if(isDraggingTab())
+	{
+		dragTab(rect, x);
+		return;
+	}
+
 	iRect irect = iRect(rect.x1 + rect.x2 - 16, rect.y1 + 5, 16, 16);
 	bool inside = irect.isPointInside(x, y);
 	if(m_ignoreListStatus > 0)
@@ -1826,12 +1889,9 @@ void Chat::render(iRect& rect)
 	else
 		m_currentPage = 0;
 
-	Sint32 posX = rect.x1 + 18;
-	renderer->setClipRect(posX, rect.y1 + 5, rect.x2 - 100, 18);
-	for(size_t it = m_currentPage, end = UTIL_min<size_t>(m_channels.size(), it + calculatedPages.second + 1); it != end; ++it)
+	auto drawTab = [&](size_t it, Sint32 posX, Sint32 tabWidth)
 	{
 		Channel& currentChannel = m_channels[it];
-		Sint32 tabWidth = chat_channelTabWidth(currentChannel);
 		bool activeTab = (m_selectedChannel == it);
 		Sint32 tabX = (activeTab ? GUI_UI_ICON_ACTIVE_CHANNEL_X : GUI_UI_ICON_UNACTIVE_CHANNEL_X);
 		Sint32 tabY = (activeTab ? GUI_UI_ICON_ACTIVE_CHANNEL_Y : GUI_UI_ICON_UNACTIVE_CHANNEL_Y);
@@ -1853,8 +1913,21 @@ void Chat::render(iRect& rect)
 			g_engine.drawFont(CLIENT_FONT_OUTLINED, textX, rect.y1 + 9, tabName, 250, 96, 96, CLIENT_FONT_ALIGN_CENTER);
 		else
 			g_engine.drawFont(CLIENT_FONT_OUTLINED, textX, rect.y1 + 9, tabName, 127, 127, 127, CLIENT_FONT_ALIGN_CENTER);
+	};
+
+	//A dragged tab leaves its place in the strip empty and is drawn over the others
+	bool draggingTab = isDraggingTab();
+	Sint32 posX = rect.x1 + 18;
+	renderer->setClipRect(posX, rect.y1 + 5, rect.x2 - 100, 18);
+	for(size_t it = m_currentPage, end = UTIL_min<size_t>(m_channels.size(), it + calculatedPages.second + 1); it != end; ++it)
+	{
+		Sint32 tabWidth = chat_channelTabWidth(m_channels[it]);
+		if(!draggingTab || it != m_selectedChannel)
+			drawTab(it, posX, tabWidth);
 		posX += tabWidth;
 	}
+	if(draggingTab)
+		drawTab(m_selectedChannel, rect.x1 + 18 + m_dragTabX, chat_channelTabWidth(m_channels[m_selectedChannel]));
 	renderer->disableClipRect();
 
 	if(m_ignoreListTime >= g_frameTime)

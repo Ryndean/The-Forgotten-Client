@@ -114,6 +114,8 @@ class Chat
 		Uint32 getHelpChannelId();
 
 		std::pair<size_t, size_t> calculateChannelPages(iRect& rect);
+		bool isDraggingTab();
+		void dragTab(iRect& rect, Sint32 x);
 		void onTextInput(const char* textInput);
 		void onKeyDown(SDL_Event& event);
 		void onKeyUp(SDL_Event& event);
@@ -139,6 +141,9 @@ class Chat
 		size_t m_selectedChannel = 0;
 		size_t m_currentPage = 0;
 		Sint32 m_resizingY = 0;
+		Sint32 m_dragTabGrab = 0;//Where on the tab it was grabbed
+		Sint32 m_dragTabX = 0;//Left edge of the dragged tab, from the start of the tab strip
+		Uint32 m_dragTabId = 0;
 		Sint32 m_historyNavigator = SDL_MIN_SINT32;
 		Uint32 m_ownPrivatechannel = SDL_static_cast(Uint32, -1);
 		Uint32 m_ruleViolationQueue = SDL_static_cast(Uint32, -1);
@@ -156,6 +161,7 @@ class Chat
 		Uint8 m_chatToggleStatus = 0;
 		bool m_haveRMouse = false;
 		bool m_bMouseResizing = false;
+		bool m_bTabDragging = false;
 };
 
 #endif /* __FILE_CHAT_h_ */
