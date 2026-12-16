@@ -147,6 +147,16 @@ SDL_Surface* SurfaceSoftware::convertSurface(SDL_Surface* s)
 	return NULL;
 }
 
+SDL_Surface* SurfaceSoftware::takePixels(SDL_Surface* s, void* pixels)
+{
+	//The surface gets its own copy of the pixels. SDL can't be left to free ours: newer versions free
+	//a surface's pixels in their own way, and the client crashed on the first sprite (Linux).
+	SDL_Surface* n = SDL_ConvertSurfaceFormat(s, (m_convertFormat != SDL_PIXELFORMAT_UNKNOWN ? m_convertFormat : s->format->format), SDL_SWSURFACE);
+	SDL_FreeSurface(s);
+	SDL_free(pixels);
+	return n;
+}
+
 void SurfaceSoftware::init()
 {
 	m_pictures = SDL_reinterpret_cast(SDL_Surface**, SDL_calloc(g_pictureCounts, sizeof(SDL_Surface*)));
@@ -490,14 +500,9 @@ SDL_Surface* SurfaceSoftware::loadPicture(Uint16 pictureId, SDL_BlendMode blendM
 		return NULL;
 	}
 
-	s->flags &= ~SDL_PREALLOC;//With this flag we will have to free memory ourselves which is a pain in ass(but remember to allocate memory via SDL_malloc so the SDL_free destroy it)
-
-	SDL_Surface* n = convertSurface(s);
-	if(n)
-	{
-		SDL_FreeSurface(s);
-		s = n;
-	}
+	s = takePixels(s, pixels);
+	if(!s)
+		return NULL;
 
 	SDL_SetSurfaceBlendMode(s, blendMode);
 	m_pictures[pictureId] = s;
@@ -711,14 +716,9 @@ SDL_Surface* SurfaceSoftware::loadSprite(Uint64 tempPos, Uint32 spriteId)
 		return NULL;
 	}
 
-	s->flags &= ~SDL_PREALLOC;//With this flag we will have to free memory ourselves which is a pain in ass(but remember to allocate memory via SDL_malloc so the SDL_free destroy it)
-
-	SDL_Surface* n = convertSurface(s);
-	if(n)
-	{
-		SDL_FreeSurface(s);
-		s = n;
-	}
+	s = takePixels(s, pixels);
+	if(!s)
+		return NULL;
 
 	SDL_SetSurfaceBlendMode(s, SDL_BLENDMODE_BLEND);
 	SDL_SetSurfaceRLE(s, 1);
@@ -779,14 +779,9 @@ SDL_Surface* SurfaceSoftware::loadSpriteMask(Uint64 tempPos, Uint32 spriteId, Ui
 		return NULL;
 	}
 
-	s->flags &= ~SDL_PREALLOC;//With this flag we will have to free memory ourselves which is a pain in ass(but remember to allocate memory via SDL_malloc so the SDL_free destroy it)
-
-	SDL_Surface* n = convertSurface(s);
-	if(n)
-	{
-		SDL_FreeSurface(s);
-		s = n;
-	}
+	s = takePixels(s, pixels);
+	if(!s)
+		return NULL;
 
 	SDL_SetSurfaceBlendMode(s, SDL_BLENDMODE_BLEND);
 	SDL_SetSurfaceRLE(s, 1);

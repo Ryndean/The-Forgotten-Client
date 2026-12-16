@@ -64,6 +64,7 @@ class SurfaceSoftware : public Surface
 
 		virtual bool isSupported();
 		SDL_Surface* convertSurface(SDL_Surface* s);
+		SDL_Surface* takePixels(SDL_Surface* s, void* pixels);
 		virtual const char* getName() {return "Software";}
 		virtual const char* getSoftware() {return "Softrast 1.0";}
 		virtual const char* getHardware() {return m_hardware;}
