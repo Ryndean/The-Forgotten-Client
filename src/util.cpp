@@ -207,13 +207,25 @@ void getTrianglePointFloat(const float v0[2], const float v1[2], const float v2[
 #ifdef __GNUC__
 void __cpuid(int* cpuinfo, int info)
 {
+	#if defined(__x86_64__)
+	//All 64 bits of rbx have to be put back: swapping ebx clears the upper half, and the program
+	//crashes if the compiler keeps a pointer there
+	__asm__ __volatile__(
+		"xchgq %%rbx, %%rdi;"
+		"cpuid;"
+		"xchgq %%rbx, %%rdi;"
+		:"=a" (cpuinfo[0]), "=D" (cpuinfo[1]), "=c" (cpuinfo[2]), "=d" (cpuinfo[3])
+		: "0" (info), "2" (0)
+	);
+	#else
 	__asm__ __volatile__(
 		"xchg %%ebx, %%edi;"
 		"cpuid;"
 		"xchg %%ebx, %%edi;"
 		:"=a" (cpuinfo[0]), "=D" (cpuinfo[1]), "=c" (cpuinfo[2]), "=d" (cpuinfo[3])
-		: "0" (info)
+		: "0" (info), "2" (0)
 	);
+	#endif
 }
 #endif
 
