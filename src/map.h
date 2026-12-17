@@ -50,11 +50,20 @@ struct PathNode
 	Sint32 x, y; // offset from the start
 	Sint32 cost; // what stepping onto the square costs: its ground speed, at most 250 (255 when blocked)
 	Sint32 g; // cost of the cheapest route found from here to the destination
-	Sint32 f; // g plus the estimate to the start, the open list's order; unset until first queued
+	Sint32 f; // g plus the estimate to the start, the queue's order; unset until first queued
 	Sint32 parent; // next square towards the destination, -1 none
-	Sint32 next; // open list link, -1 last
+	Sint32 queued; // number of its newest entry in the queue, -1 none
 	bool blocked;
 	bool open;
+};
+
+// A square waiting in the search's queue: the lowest estimate goes first, the newest of equal ones
+struct PathQueueEntry
+{
+	Sint32 f;
+	Sint32 queued;
+	Sint32 index;
+	bool operator<(const PathQueueEntry& other) const {return (f != other.f ? f > other.f : queued < other.queued);}
 };
 
 class Map

@@ -886,7 +886,7 @@ PathFind Map::findPath(std::vector<Direction>& directions, const Position& start
 			node.g = SDL_MAX_SINT32;
 			node.f = SDL_MAX_SINT32;
 			node.parent = -1;
-			node.next = -1;
+			node.queued = -1;
 			node.open = false;
 			if(std::abs(x) == radius || std::abs(y) == radius)
 			{
@@ -917,12 +917,26 @@ PathFind Map::findPath(std::vector<Direction>& directions, const Position& start
 	const Sint32 endIndex = nodeIndex(endX, endY);
 	nodes[endIndex].g = 0;
 	nodes[endIndex].open = true;
-	Sint32 openHead = endIndex;
-	while(openHead != -1)
+
+	// The original keeps its queue as a sorted list, the newest square first among equal estimates. A
+	// heap takes the squares in the same order without walking the list for each one, which froze the
+	// picture for up to a quarter of a second when the destination was far away.
+	static std::vector<PathQueueEntry> queue;
+	Sint32 queued = 0;
+	nodes[endIndex].queued = queued;
+	queue.clear();
+	queue.push_back(PathQueueEntry{0, queued, endIndex});
+	while(!queue.empty())
 	{
-		const Sint32 currentIndex = openHead;
+		std::pop_heap(queue.begin(), queue.end());
+		const PathQueueEntry entry = queue.back();
+		queue.pop_back();
+
+		const Sint32 currentIndex = entry.index;
 		PathNode& current = nodes[currentIndex];
-		openHead = current.next;
+		if(!current.open || current.queued != entry.queued)
+			continue;
+
 		current.open = false;
 
 		// Nothing left in the queue can make the route from the start any cheaper
@@ -948,38 +962,13 @@ PathFind Map::findPath(std::vector<Direction>& directions, const Position& start
 				if(neighborIndex == startIndex || neighbor.blocked)
 					continue;
 
-				// Queued again with its new estimate. The original unlinked a square already taken
-				// from the queue as if it were still in it, which could break the queue; here such a
-				// square is simply queued again.
-				if(neighbor.open)
-				{
-					if(openHead == neighborIndex)
-						openHead = neighbor.next;
-					else
-					{
-						Sint32 it = openHead;
-						while(nodes[it].next != neighborIndex)
-							it = nodes[it].next;
-
-						nodes[it].next = neighbor.next;
-					}
-				}
-
+				// Queued again with its new estimate (an older entry is skipped when its turn comes). The
+				// original unlinked a square already taken from the queue as if it were still in it,
+				// which could break the queue; here such a square is simply queued again.
 				neighbor.f = ((std::abs(neighbor.x) + std::abs(neighbor.y) - 1) * minCost) + neighbor.cost + g;
-				if(openHead == -1 || neighbor.f <= nodes[openHead].f)
-				{
-					neighbor.next = openHead;
-					openHead = neighborIndex;
-				}
-				else
-				{
-					Sint32 it = openHead;
-					while(nodes[it].next != -1 && nodes[nodes[it].next].f < neighbor.f)
-						it = nodes[it].next;
-
-					neighbor.next = nodes[it].next;
-					nodes[it].next = neighborIndex;
-				}
+				neighbor.queued = ++queued;
+				queue.push_back(PathQueueEntry{neighbor.f, neighbor.queued, neighborIndex});
+				std::push_heap(queue.begin(), queue.end());
 				neighbor.open = true;
 			}
 		}
