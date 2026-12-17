@@ -1897,7 +1897,9 @@ void Game::startAutoWalk(const Position& toPosition, bool clicked, bool mustReac
 
 void Game::stopAutoWalk()
 {
-	if(m_autoWalkDestination.x == 0xFFFF)
+	// Not only with a destination: a route that stops in front of a square too high to step up on has
+	// none, and the arrow keys did nothing until it had been walked to its end
+	if(!isAutoWalking())
 		return;
 
 	Position& pos = g_map.getCentralPosition();
@@ -2320,8 +2322,7 @@ void Game::checkLocalCreatureMovement()
 
 void Game::checkMovement(Direction dir)
 {
-	if(m_autoWalkDestination.x != 0xFFFF)
-		stopAutoWalk();
+	stopAutoWalk();
 
 	// Manual keyboard (arrow/WASD) movement cancels an active follow, matching the real client --
 	// taking manual walking control drops you out of follow. (Attack is untouched: follow and
