@@ -1424,6 +1424,44 @@ GUI_Window* Engine::getWindow(Uint32 internalID)
 	return NULL;
 }
 
+bool Engine::isMovementKey(SDL_Keycode key)
+{
+	//Would this key, pressed alone, take a step now?
+	if(!m_ingame || m_contextMenu || m_showLogger || m_actWindow)
+		return false;
+
+	HotkeyUsage* hotkey = getHotkey(key, KMOD_NONE);
+	if(!hotkey)
+		return false;
+
+	switch(hotkey->hotkey)
+	{
+		case CLIENT_HOTKEY_MOVEMENT_GOEAST:
+		case CLIENT_HOTKEY_MOVEMENT_GONORTH:
+		case CLIENT_HOTKEY_MOVEMENT_GOWEST:
+		case CLIENT_HOTKEY_MOVEMENT_GOSOUTH:
+		case CLIENT_HOTKEY_MOVEMENT_GONORTHWEST:
+		case CLIENT_HOTKEY_MOVEMENT_GONORTHEAST:
+		case CLIENT_HOTKEY_MOVEMENT_GOSOUTHWEST:
+		case CLIENT_HOTKEY_MOVEMENT_GOSOUTHEAST:
+		{
+			//With WASD walking, these letters type in the chat line while it is on (Engine::onKeyDown)
+			if(m_wasdWalking && m_chatInputEnabled)
+			{
+				switch(key)
+				{
+					case SDLK_w: case SDLK_a: case SDLK_s: case SDLK_d:
+					case SDLK_q: case SDLK_e: case SDLK_z: case SDLK_c:
+						return false;
+					default: break;
+				}
+			}
+			return true;
+		}
+		default: return false;
+	}
+}
+
 void Engine::onKeyDown(SDL_Event& event)
 {
 	if(m_contextMenu)

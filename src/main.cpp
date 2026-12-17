@@ -154,8 +154,49 @@ void SDL_setKeyRepeat(Uint32 delay, Uint32 repeatInterval)
 	g_keyRepeat.interval = repeatInterval;
 }
 
+//Movement keys held down, the one pressed last at the end. The key repeat follows only the key pressed
+//last, so tapping a spell's hotkey used to end the walk of an arrow key that was still held down, and
+//a program that keeps pressing a hotkey didn't let the player walk at all.
+std::vector<SDL_Keycode> g_heldMovementKeys;
+Uint32 g_movementRepeatTime = 0;
+
+static void movementKeyReleased(SDL_Keycode key)
+{
+	g_heldMovementKeys.erase(std::remove(g_heldMovementKeys.begin(), g_heldMovementKeys.end(), key), g_heldMovementKeys.end());
+}
+
+static void checkHeldMovementKey()
+{
+	if(g_heldMovementKeys.empty() || (g_frameTime - g_movementRepeatTime) <= g_keyRepeat.interval)
+		return;
+
+	SDL_Keycode key = g_heldMovementKeys.back();
+	if(g_keyRepeat.timestamp != 0 && g_keyRepeat.key == key)
+		return; //the normal repeat has it
+
+	//With Ctrl or Alt the key does something else (turning, the minimap)
+	Uint16 mods = UTIL_parseModifiers(SDL_static_cast(Uint16, SDL_GetModState()));
+	if((mods & ~KMOD_SHIFT) != 0 || !g_engine.isMovementKey(key))
+		return;
+
+	g_movementRepeatTime = g_frameTime;
+	SDL_Event event;
+	SDL_zero(event);
+	event.key.type = SDL_KEYDOWN;
+	event.key.timestamp = g_frameTime;
+	event.key.windowID = g_engine.m_windowId;
+	event.key.state = SDL_PRESSED;
+	event.key.repeat = 1;
+	event.key.keysym.scancode = SDL_SCANCODE_UNKNOWN;
+	event.key.keysym.sym = key;
+	event.key.keysym.mod = KMOD_NONE;
+	g_engine.onKeyDown(event);
+}
+
 void SDL_CheckKeyRepeat()
 {
+	checkHeldMovementKey();
+
 	//Reimplementation from SDL 1.2.15
 	//it probably gets deleted because of introduction scancodes but we don't care about them
 	if(g_keyRepeat.timestamp != 0)
@@ -591,6 +632,12 @@ int main(int argc, char* argv[])
 							if(event.key.state == SDL_PRESSED)
 							{
 								g_engine.onKeyDown(event);
+								if(event.key.keysym.mod == KMOD_NONE && g_engine.isMovementKey(event.key.keysym.sym))
+								{
+									movementKeyReleased(event.key.keysym.sym);
+									g_heldMovementKeys.push_back(event.key.keysym.sym);
+									g_movementRepeatTime = g_frameTime;
+								}
 								if(g_keyRepeat.timestamp == 0 || g_keyRepeat.key != event.key.keysym.sym)
 								{
 									g_keyRepeat.timestamp = g_frameTime;
@@ -600,6 +647,7 @@ int main(int argc, char* argv[])
 							}
 							else if(event.key.state == SDL_RELEASED)
 							{
+								movementKeyReleased(event.key.keysym.sym);
 								g_engine.onKeyUp(event);
 								if(g_keyRepeat.timestamp != 0 && g_keyRepeat.key == event.key.keysym.sym)
 									g_keyRepeat.timestamp = 0;

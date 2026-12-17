@@ -315,6 +315,7 @@ class Engine
 		SDL_INLINE void setShowIcons(bool showIcons) {m_showIcons = showIcons;}
 		SDL_INLINE void setShowTextualEffects(bool showTextualEffects) {m_showTextualEffects = showTextualEffects;}
 		SDL_INLINE void setShowCooldown(bool showCooldown) {m_showCooldown = showCooldown;}
+		bool isMovementKey(SDL_Keycode key);
 		SDL_INLINE bool hasClassicControl() {return m_classicControl;}
 		SDL_INLINE bool hasAutoChaseOff() {return m_autoChaseOff;}
 		SDL_INLINE bool hasWasdWalking() {return m_wasdWalking;}
