@@ -57,6 +57,17 @@ enum Skills_Cached_State : Uint16
 class Creature;
 class ItemUI;
 class Container;
+
+//A spell or chat line waiting to be sent (Game::sendSay)
+struct PendingSay
+{
+	MessageMode mode;
+	Uint16 channelId;
+	std::string receiver;
+	std::string message;
+	Uint32 time;
+};
+
 class Game
 {
 	public:
@@ -198,11 +209,12 @@ class Game
 		void sendAnswerModalDialog(Uint32 dialogId, Uint8 button, Uint8 choice);
 
 		void stopActions();
-		void startAutoWalk(const Position& toPosition, bool clicked = true, bool mustReach = true);
+		void startAutoWalk(const Position& toPosition, bool clicked = true, bool mustReach = true, bool midStep = false);
 		void stopAutoWalk();
 		bool isAutoWalking();
 		void walkActionSent(bool endsMapWalk);
-		bool autoWalkPastCurrentRoute();
+		bool isGoodMomentToSay();
+		void sendPendingSays();
 		void checkServerMovement(Direction dir);
 		void checkLocalCreatureMovement();
 		void beginServerUpdate();
@@ -379,13 +391,16 @@ class Game
 		bool m_autoWalkClicked = false; //the player clicked a destination and that walk hasn't started yet (startAutoWalk())
 		bool m_autoWalkMustReach = true; // false for a minimap click: the walk may end beside a blocked destination (Map::findPath)
 		bool m_routeStopsBeside = false; // the route last sent ends beside its blocked destination: arriving there ends the walk
-		Uint32 m_resentWalkStartTime = 0; //start time of the prewalk step already resent once (processWalkCancel())
-		bool m_stopWalkPending = false; //a map walk was stopped and the server's cancel for its leftover steps hasn't come yet
-		Uint32 m_takeoverWalkStartTime = 0; //start time of the first key step after that stop (processWalkCancel())
-		Uint32 m_actionCancelUntil = 0; //an action was sent while walking: a walk cancel before this time is the server dropping the walk for it (processWalkCancel())
-		bool m_walkRetryAfterAction = false; //m_walkRetryTime resumes a long map walk after an action, once the step under way has ended (Game::update())
-		Position m_routeStartPos; //where the walk last sent to the server starts (autoWalkPastCurrentRoute())
-		std::vector<Direction> m_routePath; //that walk, first step first
+		Uint32 m_resentWalkStartTime = 0; // start time of the prewalk step already resent once (processWalkCancel)
+		bool m_stopWalkPending = false; // a click-walk was stopped and the server's cancel for its leftover steps hasn't come yet
+		Uint32 m_takeoverWalkStartTime = 0; // start time of the first key step after that stop (processWalkCancel)
+		Uint32 m_actionCancelUntil = 0; // an action was sent while walking: a walk cancel before this time is the server dropping the walk for it (processWalkCancel)
+		Uint32 m_actionSentTime = 0; // when that action was sent
+		bool m_actionEndsWalk = false; // that action ends a walk (walkActionSent)
+		bool m_walkRetryAfterAction = false; // m_walkRetryTime sends the rest of the walk after an action, also in the middle of a step (Game::update)
+		std::vector<PendingSay> m_pendingSays; // spells and chat waiting for a moment between two steps (sendSay)
+		Uint32 m_lastSayTime = 0;
+
 
 		Sint32 m_playerTournamentFactor = 0;
 		Sint32 m_playerCharmPoints = 0;

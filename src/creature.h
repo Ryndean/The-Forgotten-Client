@@ -135,6 +135,7 @@ class Creature : public Thing
 		SDL_INLINE const Position& getStepFromPosition() {return m_stepFromPosition;}
 		SDL_INLINE const Position& getStepToPosition() {return m_stepToPosition;}
 		SDL_INLINE Uint32 getWalkStartTime() {return m_walkStartTime;}
+		SDL_INLINE Uint32 getWalkEndTime() {return m_walkEndTime;}
 
 		std::pair<Sint32, Sint32> getDisplacement();
 		Sint32 getOffsetX(bool checkPreWalk = false);

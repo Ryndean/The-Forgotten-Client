@@ -129,18 +129,14 @@ const Uint32 STATUSTEXT_STAY_DURATION = 5000;
 const size_t CHAT_MAXIMUM_MESSAGE_HISTORY = 500;
 
 const Uint32 MAX_CANCEL_WALK_BEFORE_STOP_AUTOWALK = 10;
-//A map walk dropped for an action carries on this long after the step under way has ended. A server
-//that queues actions like the original game server (e.g. TVP) does a queued action only once its own
-//step has ended and at its next tick (TVP: no sooner than 50 ms after the action arrives, and its step
-//can end up to about 50 ms after ours): a walk sent sooner would wipe the action.
-const Uint32 WALK_RESUME_AFTER_ACTION = 100;
-//How long after an action the server's cancel of the walk is still taken as an answer to it
+//A server that queues actions like the original game server (e.g. TVP) does a queued action no sooner
+//than 50 ms after it arrives, and a walk or another action that reaches it sooner wipes it: this long
+//must pass before the next one is sent
+const Uint32 ACTION_SETTLE_TIME = 70;
+//The longest a spell or chat line waits for a good moment between two steps (Game::sendSay)
+const Uint32 SAY_MAX_WAIT = 250;
+//How long after an action the server's cancel of the map walk is still taken as an answer to it
 const Uint32 ACTION_WALK_CANCEL_WINDOW = 2000;
-//The original client plans a map walk in routes of at most 10 steps that stay within 8 squares
-//east-west and 6 north-south of where each route starts
-const size_t ROUTE_MAX_STEPS = 10;
-const Sint32 ROUTE_MAX_DISTANCE_X = 8;
-const Sint32 ROUTE_MAX_DISTANCE_Y = 6;
 
 #define GAME_MAX_CONTAINERS 16
 #define GAME_PANEL_FIXED_WIDTH 176

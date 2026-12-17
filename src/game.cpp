@@ -65,7 +65,10 @@ void Game::reset()
 	m_takeoverWalkStartTime = 0;
 	m_actionCancelUntil = 0;
 	m_walkRetryAfterAction = false;
-	m_routePath.clear();
+	m_actionSentTime = 0;
+	m_actionEndsWalk = false;
+	m_pendingSays.clear();
+	m_lastSayTime = 0;
 	m_autoWalkDestination = Position(0xFFFF, 0xFFFF, 0xFF);
 	m_limitWalkDestination = Position(0xFFFF, 0xFFFF, 0xFF);
 	m_lastCancelWalkPos = Position(0xFFFF, 0xFFFF, 0xFF);
@@ -628,34 +631,37 @@ void Game::processWalkCancel(Direction direction)
 	// An action sent while walking (an attack, a use, a move, a spell, chat...). Servers that queue a
 	// player's actions the way the original game server did (e.g. TVP) drop the walk for it and queue
 	// the action, plus a walk of their own when the action is out of reach (going to the rope spot
-	// before roping up). Any walk request now would wipe that queue, so nothing is re-sent, not even
-	// the step that was cut. As in the original client, a map walk's route is dropped: a walk that
-	// fits in one route ends here, and a longer one carries on once the server has done the action
-	// (Game::update). A held movement key takes its next step on its own.
+	// before roping up). A walk request that reaches the server too soon would wipe that queue, so
+	// nothing is re-sent right away.
 	if(m_actionCancelUntil != 0)
 	{
 		bool actionCancel = (SDL_static_cast(Sint32, m_actionCancelUntil - g_frameTime) > 0);
 		m_actionCancelUntil = 0;
 		if(actionCancel)
 		{
-			bool resume = (m_autoWalkDestination.x != 0xFFFF && autoWalkPastCurrentRoute());
+			// A route that stops in front of a square too high to step up on has no destination left
+			if(!m_actionEndsWalk && m_autoWalkDestination.x == 0xFFFF && m_heightBlockStopPos.x != 0xFFFF)
+				m_autoWalkDestination = m_heightBlockStopPos;
+
 			m_autoWalkDirections.clear();
 			m_limitWalkDestination.x = 0xFFFF;
 			m_heightBlockStopPos.x = 0xFFFF;
-			m_autoWalkClicked = false;
-			if(resume)
+
+			// A spell, chat or something done in the backpack only interrupts the walk: the step on
+			// screen goes on sliding, and as soon as the server has done the action it is sent again
+			// together with the rest of the route (Game::update). The original client ends a map walk
+			// here; players found that walking while casting was not fluid.
+			if(m_autoWalkDestination.x != 0xFFFF || (!m_actionEndsWalk && player && player->isPreWalking()))
 			{
-				// Set before stopMove() below, which looks for a next step to take
-				m_walkRetryTime = g_frameTime + WALK_RESUME_AFTER_ACTION;
+				Uint32 settled = m_actionSentTime + ACTION_SETTLE_TIME;
+				m_walkRetryTime = (SDL_static_cast(Sint32, settled - g_frameTime) > 0 ? settled : g_frameTime);
 				m_walkRetryAfterAction = true;
-			}
-			else
-			{
-				m_autoWalkDestination.x = 0xFFFF;
-				m_walkRetryTime = 0;
-				m_walkRetryAfterAction = false;
+				return;
 			}
 
+			m_autoWalkClicked = false;
+			m_walkRetryTime = 0;
+			m_walkRetryAfterAction = false;
 			if(player)
 			{
 				player->turnDirection(direction);
@@ -1040,8 +1046,21 @@ void Game::sendSay(MessageMode mode, Uint16 channelId, const std::string& receiv
 		ProtocolGame* game = GET_SAFE_PROTOCOLGAME;
 		if(game && game->canPerformAction())
 		{
-			walkActionSent(false);
-			game->sendSay(mode, channelId, receiver, message);
+			// While walking with the keys it waits for a moment between two steps, at most SAY_MAX_WAIT. A key held
+			// down or a program that repeats a spell doesn't make a queue of it.
+			for(std::vector<PendingSay>::iterator it = m_pendingSays.begin(), end = m_pendingSays.end(); it != end; ++it)
+			{
+				if((*it).mode == mode && (*it).channelId == channelId && (*it).receiver == receiver && (*it).message == message)
+					return;
+			}
+			PendingSay say;
+			say.mode = mode;
+			say.channelId = channelId;
+			say.receiver = receiver;
+			say.message = message;
+			say.time = g_frameTime;
+			m_pendingSays.push_back(say);
+			sendPendingSays();
 		}
 	}
 }
@@ -1751,7 +1770,7 @@ void Game::stopActions()
 	}
 }
 
-void Game::startAutoWalk(const Position& toPosition, bool clicked, bool mustReach)
+void Game::startAutoWalk(const Position& toPosition, bool clicked, bool mustReach, bool midStep)
 {
 	// clicked = the player clicked a destination (game window, minimap). The client's own calls,
 	// which re-send or continue a walk already under way, pass false: only a real click may cancel
@@ -1759,6 +1778,8 @@ void Game::startAutoWalk(const Position& toPosition, bool clicked, bool mustReac
 	// command the player gave after that click.
 	// mustReach = false for a minimap click: as in the original client, such a walk ends beside a
 	// blocked destination instead of being refused (a re-sent walk keeps the kind of its click)
+	// midStep = send the rest of a walk the server dropped for an action without waiting for the step
+	// on screen to end: the server still waits for it, so the character doesn't have to stop
 	Position& pos = g_map.getCentralPosition();
 	m_autoWalkDestination = toPosition;
 	m_limitWalkDestination.x = 0xFFFF;
@@ -1781,8 +1802,20 @@ void Game::startAutoWalk(const Position& toPosition, bool clicked, bool mustReac
 	// A walk dropped for an action carries on only once the server has done it: Game::update starts
 	// it then, towards the destination clicked last
 	Creature* player = g_map.getLocalCreature();
-	if(!player || player->isPreWalking() || player->isWalking() || m_walkRetryAfterAction)
+	if(!player || (!midStep && (player->isPreWalking() || player->isWalking())) || m_walkRetryAfterAction)
 		return;
+
+	// The same for a walk that starts right after an action, which it would wipe
+	if(m_actionSentTime != 0 && (g_frameTime - m_actionSentTime) < ACTION_SETTLE_TIME)
+	{
+		m_walkRetryTime = m_actionSentTime + ACTION_SETTLE_TIME;
+		m_walkRetryAfterAction = true;
+		return;
+	}
+
+	// A step on screen the server hasn't taken yet was dropped with the walk: the new route starts with it
+	Direction firstStep = ((midStep && player->isPreWalking()) ? player->getWalkDirection() : DIRECTION_INVALID);
+	Position startPos = (firstStep != DIRECTION_INVALID ? pos.translatedToDirection(firstStep) : pos);
 
 	// A click made in the middle of a step starts its walk from here when that step ends
 	bool clickedWalk = m_autoWalkClicked;
@@ -1812,7 +1845,11 @@ void Game::startAutoWalk(const Position& toPosition, bool clicked, bool mustReac
 	}
 
 	bool stopsBeside = false;
-	PathFind result = g_map.findPath(m_autoWalkDirections, pos, toPosition, m_autoWalkMustReach, &stopsBeside);
+	PathFind result = PathFind_ReturnSuccessfull;
+	if(firstStep != DIRECTION_INVALID && startPos == toPosition)
+		m_autoWalkDirections.clear(); // only that step is left
+	else
+		result = g_map.findPath(m_autoWalkDirections, startPos, toPosition, m_autoWalkMustReach, &stopsBeside);
 	if(result != PathFind_ReturnSuccessfull)
 	{
 		switch(result)
@@ -1825,6 +1862,8 @@ void Game::startAutoWalk(const Position& toPosition, bool clicked, bool mustReac
 			default: break;
 		}
 		m_autoWalkDestination.x = 0xFFFF;
+		if(firstStep != DIRECTION_INVALID)
+			sendWalk(firstStep); // nothing further, but the step on screen is still to be taken
 		return;
 	}
 
@@ -1840,7 +1879,7 @@ void Game::startAutoWalk(const Position& toPosition, bool clicked, bool mustReac
 	m_heightBlockStopPos.x = 0xFFFF;
 	if(m_autoWalkDirections.size() >= 2)
 	{
-		Position stepPos = pos;
+		Position stepPos = startPos;
 		for(size_t i = m_autoWalkDirections.size() - 1; i >= 1; --i)
 			stepPos = stepPos.translatedToDirection(m_autoWalkDirections[i]);
 
@@ -1861,7 +1900,7 @@ void Game::startAutoWalk(const Position& toPosition, bool clicked, bool mustReac
 		sendAttackModes();
 	}
 
-	if(m_autoWalkDirections.size() == 1)
+	if(m_autoWalkDirections.size() == 1 && !player->isWalking())
 	{
 		m_autoWalkDestination.x = 0xFFFF;
 		m_playerCurrentDir = m_autoWalkDirections.back();
@@ -1871,8 +1910,8 @@ void Game::startAutoWalk(const Position& toPosition, bool clicked, bool mustReac
 		return;
 	}
 
-	m_limitWalkDestination = pos.translatedToDirections(m_autoWalkDirections);
-	if(m_autoWalkDirections.empty() || m_limitWalkDestination == pos)
+	m_limitWalkDestination = startPos.translatedToDirections(m_autoWalkDirections);
+	if((m_autoWalkDirections.empty() && firstStep == DIRECTION_INVALID) || m_limitWalkDestination == pos)
 	{
 		// A route that ends where we stand would re-path forever (checkLocalCreatureMovement() sees
 		// the limit reached and calls straight back into here)
@@ -1883,10 +1922,16 @@ void Game::startAutoWalk(const Position& toPosition, bool clicked, bool mustReac
 		return;
 	}
 
-	m_routeStartPos = pos;
-	m_routePath.assign(m_autoWalkDirections.rbegin(), m_autoWalkDirections.rend());
 	m_routeStopsBeside = stopsBeside;
-	sendAutoWalk(m_autoWalkDirections);
+	if(firstStep != DIRECTION_INVALID)
+	{
+		// The step on screen is the route's first one, but it isn't ours to take any more
+		m_autoWalkDirections.push_back(firstStep);
+		sendAutoWalk(m_autoWalkDirections);
+		m_autoWalkDirections.pop_back();
+	}
+	else
+		sendAutoWalk(m_autoWalkDirections);
 	if(m_startingAutoWalk)
 		return; //never recurse: the outer call already runs checkLocalCreatureMovement()
 
@@ -1929,17 +1974,27 @@ void Game::walkActionSent(bool endsMapWalk)
 {
 	// Called right before an action the server queues is sent (an attack, a follow, a use, a move, a
 	// spell or chat, turning an item, a trade request). If the player is walking, a server like TVP
-	// drops that walk for it: the cancel it answers with is then handled as the original client does
-	// (processWalkCancel). That also goes for a step taken with the movement keys.
+	// drops that walk for it and answers with a cancel (processWalkCancel). That also goes for a step
+	// taken with the movement keys.
 	m_actionCancelUntil = g_frameTime + ACTION_WALK_CANCEL_WINDOW;
-	if(!isAutoWalking())
-		return;
+	m_actionSentTime = g_frameTime;
+	m_actionEndsWalk = endsMapWalk;
 
 	// The original client drops its map walk before it sends an attack, a follow, a use, use-with or
 	// move of something on the map, a use on a creature, or a trade request. Nothing is sent: a server
 	// like TVP drops the walk itself, and when the target is out of reach it walks there on its own.
 	if(endsMapWalk)
 	{
+		// A step on screen still waiting to be sent again after an earlier action: one taken with the
+		// movement keys is sent once this action is done, one of a map walk ends with that walk
+		Creature* player = g_map.getLocalCreature();
+		bool stepDropped = (m_walkRetryAfterAction && player && player->isPreWalking());
+		if(stepDropped && !isAutoWalking())
+		{
+			m_walkRetryTime = g_frameTime + ACTION_SETTLE_TIME;
+			return;
+		}
+
 		m_autoWalkDestination.x = 0xFFFF;
 		m_limitWalkDestination.x = 0xFFFF;
 		m_autoWalkDirections.clear();
@@ -1947,93 +2002,82 @@ void Game::walkActionSent(bool endsMapWalk)
 		m_walkRetryAfterAction = false;
 		m_heightBlockStopPos.x = 0xFFFF;
 		m_autoWalkClicked = false;
+		if(stepDropped)
+			player->stopMove();
 		return;
 	}
 
-	// Anything else keeps the map walk until the server's cancel comes. A walk already waiting to be
-	// re-sent (after an earlier action or cancel) now has to wait for this action too.
+	// Anything else keeps the walk. One already waiting to be re-sent now has to wait for this action too.
 	if(m_walkRetryTime != 0)
 	{
 		m_walkRetryAfterAction = true;
-		if(SDL_static_cast(Sint32, g_frameTime + WALK_RESUME_AFTER_ACTION - m_walkRetryTime) > 0)
-			m_walkRetryTime = g_frameTime + WALK_RESUME_AFTER_ACTION;
+		m_walkRetryTime = g_frameTime + ACTION_SETTLE_TIME;
 	}
 }
 
-bool Game::autoWalkPastCurrentRoute()
+bool Game::isGoodMomentToSay()
 {
-	// The original client plans a map walk one route at a time (see ROUTE_MAX_STEPS) and keeps the
-	// destination only while the route it is on isn't the last one. Walk our path in such routes from
-	// where it was sent and tell if the route we stand on is followed by another.
-	std::vector<Position> points;
-	points.reserve(m_routePath.size() + 1);
-	points.push_back(m_routeStartPos);
-	for(std::vector<Direction>::iterator it = m_routePath.begin(), end = m_routePath.end(); it != end; ++it)
-		points.push_back(points.back().translatedToDirection(*it));
+	// The server drops what is queued when something new arrives: a spell that reaches it right after a
+	// step wipes the step, and a step right after a spell wipes the spell. In between there is time for both.
+	if(m_lastSayTime != 0 && (g_frameTime - m_lastSayTime) < ACTION_SETTLE_TIME)
+		return false;
 
-	Position& pos = g_map.getCentralPosition();
-	size_t at = points.size();
-	for(size_t i = 0; i < points.size(); ++i)
+	Creature* player = g_map.getLocalCreature();
+	if(!player)
+		return true;
+
+	if(isAutoWalking())
+		return true; // a map walk: sent at once, as in the original client. The server has the whole route, so no step of ours can meet the spell there
+
+	if(player->isPreWalking() || m_walkRetryAfterAction)
+		return false; // the server hasn't taken the step on screen yet, or waits for the rest of the walk
+
+	if(player->isWalking() && (isAutoWalking() || m_playerMovement != DIRECTION_INVALID || m_playerCurrentDir != DIRECTION_INVALID))
+		return (SDL_static_cast(Sint32, player->getWalkEndTime() - g_frameTime) >= SDL_static_cast(Sint32, ACTION_SETTLE_TIME));
+
+	return true;
+}
+
+void Game::sendPendingSays()
+{
+	while(!m_pendingSays.empty() && (isGoodMomentToSay() || (g_frameTime - m_pendingSays.front().time) >= SAY_MAX_WAIT))
 	{
-		if(points[i] == pos)
+		PendingSay say = m_pendingSays.front();
+		m_pendingSays.erase(m_pendingSays.begin());
+		if(!g_engine.isIngame())
+			continue;
+
+		ProtocolGame* game = GET_SAFE_PROTOCOLGAME;
+		if(game && game->canPerformAction())
 		{
-			at = i;
-			break;
+			walkActionSent(false);
+			m_lastSayTime = g_frameTime;
+			game->sendSay(say.mode, say.channelId, say.receiver, say.message);
 		}
 	}
-	if(at >= points.size())
-		return false; // not on the path we sent any more
-
-	// A path that stops short of the destination (the longest one we send) always has more to come
-	bool pathReachesDestination = (points.back() == m_autoWalkDestination || m_routeStopsBeside);
-	size_t routeStart = 0;
-	while(routeStart + 1 < points.size())
-	{
-		const Position& start = points[routeStart];
-		size_t routeEnd = routeStart;
-		while(routeEnd + 1 < points.size() && routeEnd - routeStart < ROUTE_MAX_STEPS)
-		{
-			const Position& next = points[routeEnd + 1];
-			if(std::abs(SDL_static_cast(Sint32, next.x) - SDL_static_cast(Sint32, start.x)) > ROUTE_MAX_DISTANCE_X ||
-				std::abs(SDL_static_cast(Sint32, next.y) - SDL_static_cast(Sint32, start.y)) > ROUTE_MAX_DISTANCE_Y)
-				break;
-
-			++routeEnd;
-		}
-		if(routeEnd == routeStart)
-			break;
-
-		if(at < routeEnd)
-			return (routeEnd + 1 < points.size() || !pathReachesDestination);
-
-		routeStart = routeEnd;
-	}
-	return !pathReachesDestination;
 }
 
 void Game::update()
 {
-	// === Walk-cancel retry system (see the block comment in processWalkCancel()) ===
-	// Fires the scheduled auto-walk retry once its cooldown elapses. The busy-check below is the
-	// real safety mechanism: if the player is still finishing the in-flight step, push the retry
-	// out instead of firing early. Letting it fire while busy would clear m_walkRetryTime with
-	// nothing actually resent, dropping the checkLocalCreatureMovement() suppression early; its
-	// own "continue walking" logic would then resend the instant the step ends, racing the
-	// server's per-tile timer and getting cancelled again (visible as a snap-back).
+	sendPendingSays();
+
 	if(m_walkRetryAfterAction)
 	{
-		// A long map walk dropped for an action (processWalkCancel): it is sent again only
-		// WALK_RESUME_AFTER_ACTION ms after the step under way has ended, once the server has done
-		// the action
-		Creature* player = g_map.getLocalCreature();
-		if(player && (player->isPreWalking() || player->isWalking()))
-			m_walkRetryTime = g_frameTime + WALK_RESUME_AFTER_ACTION;
-		else if(m_walkRetryTime == 0 || SDL_static_cast(Sint32, g_frameTime - m_walkRetryTime) >= 0)
+		// A walk dropped for an action (processWalkCancel) is sent again once the server has done the
+		// action, also while a step is still on screen: the server starts the next step only when that
+		// one has ended, so a walk that arrives in time isn't interrupted at all
+		if(m_walkRetryTime == 0 || SDL_static_cast(Sint32, g_frameTime - m_walkRetryTime) >= 0)
 		{
+			Creature* player = g_map.getLocalCreature();
 			m_walkRetryTime = 0;
 			m_walkRetryAfterAction = false;
+			if(player && player->isPreWalking())
+				m_resentWalkStartTime = player->getWalkStartTime();
+
 			if(m_autoWalkDestination.x != 0xFFFF)
-				startAutoWalk(m_autoWalkDestination, false);
+				startAutoWalk(m_autoWalkDestination, false, m_autoWalkMustReach, true);
+			else if(player && player->isPreWalking())
+				sendWalk(player->getWalkDirection());
 		}
 	}
 	else if(m_walkRetryTime != 0 && g_frameTime >= m_walkRetryTime)
