@@ -216,7 +216,7 @@ void SDL_CheckKeyRepeat()
 			{
 				g_keyRepeat.timestamp = g_frameTime;
 				SDL_Window* focus = SDL_GetKeyboardFocus();
-				if(!focus || SDL_GetWindowID(focus) != g_engine.m_windowId)
+				if(focus && SDL_GetWindowID(focus) != g_engine.m_windowId)
 					return;
 
 				//The repeat goes straight to the engine. It used to be pushed into SDL's queue with a
@@ -227,7 +227,7 @@ void SDL_CheckKeyRepeat()
 				SDL_zero(event);
 				event.key.type = SDL_KEYDOWN;
 				event.key.timestamp = g_frameTime;
-				event.key.windowID = SDL_GetWindowID(focus);
+				event.key.windowID = g_engine.m_windowId;
 				event.key.state = SDL_PRESSED;
 				event.key.repeat = 1;
 				event.key.keysym.scancode = SDL_SCANCODE_UNKNOWN; //We don't use scancodes
@@ -626,7 +626,10 @@ int main(int argc, char* argv[])
 					case SDL_KEYUP:
 					{
 						//SDL's own key repeats are dropped, SDL_CheckKeyRepeat makes ours
-						if(event.key.windowID == g_engine.m_windowId && event.key.repeat == 0)
+						//Window 0: SDL missed that our window got the keyboard back (it can, when the window is
+						//restored from the taskbar). The system only sends us keys meant for us, so they count;
+						//they used to do nothing until the window was minimised and restored again.
+						if((event.key.windowID == g_engine.m_windowId || event.key.windowID == 0) && event.key.repeat == 0)
 						{
 							event.key.keysym.mod = UTIL_parseModifiers(event.key.keysym.mod);
 							if(event.key.state == SDL_PRESSED)
@@ -740,7 +743,7 @@ int main(int argc, char* argv[])
 
 					case SDL_TEXTINPUT:
 					{
-						if(event.text.windowID == g_engine.m_windowId)
+						if(event.text.windowID == g_engine.m_windowId || event.text.windowID == 0)
 						{
 							//SDL2 uses UTF-8 encoded strings and we want to maintain latin1 string as the Real Tibia
 							char* textInput = SDL_iconv_string("ISO-8859-1", "UTF-8", event.text.text, SDL_strlen(event.text.text) + 1);
