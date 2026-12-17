@@ -807,6 +807,7 @@ int main(int argc, char* argv[])
 			g_http.updateHttp();
 			if(g_connection)
 				g_connection->updateConnection();
+			g_game.checkServerAnswers();
 
 			if(!g_active)
 			{

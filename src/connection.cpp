@@ -23,6 +23,11 @@
 
 #include <curl/curl.h>
 
+extern Uint32 g_frameDiff;
+
+//Nothing of what we send was taken for this long: the connection is given up
+const Uint32 SEND_STUCK_TIMEOUT = 10000;
+
 Connection::Connection(const char* host, Uint16 port, const char* proxy, const char* proxyAuth, Protocol* protocol) : m_protocol(protocol)
 {
 	m_host = SDL_strdup(host);
@@ -79,6 +84,23 @@ void Connection::closeConnectionError(ConnectionError error)
 
 void Connection::updateConnection()
 {
+	if(m_connectionState == CONNECTION_STATE_CONNECTED)
+	{
+		//A long frame (the window being dragged, the computer asleep) says nothing about the server
+		Uint32 elapsed = UTIL_min<Uint32>(g_frameDiff, 250);
+		m_silentTime += elapsed;
+		if(!m_sendQueue.empty())
+		{
+			m_sendStuckTime += elapsed;
+			flushSendQueue();
+			if(m_sendStuckTime >= SEND_STUCK_TIMEOUT)
+			{
+				closeConnectionError(CONNECTION_ERROR_NO_ANSWER);
+				return;
+			}
+		}
+	}
+
 	switch(m_connectionState)
 	{
 		case CONNECTION_STATE_INIT:
@@ -230,6 +252,8 @@ Sint32 Connection::internalRead(Uint16 n)
 		else if(ret == 0)
 			return -1;
 
+		m_silentTime = 0;
+		++m_receivedCount;
 		len += SDL_static_cast(Sint32, ret);
 		n -= SDL_static_cast(Uint16, ret);
 	}
@@ -245,24 +269,38 @@ void Connection::sendMessage(OutputMessage& msg)
 	if(m_connectionState != CONNECTION_STATE_CONNECTED || msg.getMessageSize() == 0)//sillently ignore
 		return;
 
-	Sint32 msgSize = SDL_static_cast(Sint32, msg.getMessageSize());
-	Sint32 sendBytes = 0;
-	while(sendBytes < msgSize)
-	{
-		size_t ret;
-		CURLcode result = curl_easy_send(SDL_reinterpret_cast(CURL*, m_curlEasyHandle), SDL_reinterpret_cast(char*, msg.getBuffer() + sendBytes), UTIL_min<Sint32>(msgSize - sendBytes, 1000), &ret);
-		if(result != CURLE_OK)
-		{
-			if(result != CURLE_AGAIN)
-			{
-				//Closing socket here is unsafe - schedule it to a safe switch
-				m_connectionState = CONNECTION_STATE_SEND_ERROR;
-				return;
-			}
-			else
-				continue;
-		}
+	m_sendQueue.insert(m_sendQueue.end(), msg.getBuffer(), msg.getBuffer() + msg.getMessageSize());
+	flushSendQueue();
+}
 
-		sendBytes += SDL_static_cast(Sint32, ret);
+void Connection::flushSendQueue()
+{
+	//What the system can't take now stays in the queue for the next frame. This used to try again until
+	//it was sent, and the whole client hung when the server had stopped reading.
+	size_t sent = 0;
+	while(sent < m_sendQueue.size())
+	{
+		size_t ret = 0;
+		CURLcode result = curl_easy_send(SDL_reinterpret_cast(CURL*, m_curlEasyHandle), m_sendQueue.data() + sent, UTIL_min<size_t>(m_sendQueue.size() - sent, 1000), &ret);
+		if(result == CURLE_AGAIN)
+			break;
+		else if(result != CURLE_OK)
+		{
+			//Closing socket here is unsafe - schedule it to a safe switch
+			m_connectionState = CONNECTION_STATE_SEND_ERROR;
+			return;
+		}
+		else if(ret == 0)
+			break;
+
+		sent += ret;
 	}
+
+	if(sent > 0)
+	{
+		m_sendQueue.erase(m_sendQueue.begin(), m_sendQueue.begin() + sent);
+		m_sendStuckTime = 0;
+	}
+	if(m_sendQueue.empty())
+		m_sendStuckTime = 0;
 }

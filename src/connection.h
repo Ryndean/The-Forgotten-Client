@@ -51,6 +51,7 @@ enum ConnectionError
 	CONNECTION_ERROR_RECV_FAIL,
 	CONNECTION_ERROR_SEND_FAIL,
 	CONNECTION_ERROR_PROTOCOL_FAIL,
+	CONNECTION_ERROR_NO_ANSWER, //the server stopped taking what we send
 	CONNECTION_ERROR_INVALID
 };
 
@@ -77,8 +78,13 @@ class Connection
 		Sint32 internalRead(Uint16 n);
 		void sendMessage(OutputMessage& msg);
 
+		//Milliseconds since the server last sent something, not counting time the client itself stood still
+		SDL_INLINE Uint32 getSilentTime() {return m_silentTime;}
+		SDL_INLINE Uint32 getReceivedCount() {return m_receivedCount;}
+
 	protected:
 		void closeConnectionError(ConnectionError error);
+		void flushSendQueue();
 
 	private:
 		Protocol* m_protocol;
@@ -95,6 +101,11 @@ class Connection
 		ReadState m_readState = READ_SIZE;
 		ConnectionState m_connectionState = CONNECTION_STATE_INIT;
 		Uint16 m_messageSize = 0;
+
+		std::vector<Uint8> m_sendQueue; //what the system didn't take yet
+		Uint32 m_sendStuckTime = 0; //how long it has taken none of it
+		Uint32 m_silentTime = 0;
+		Uint32 m_receivedCount = 0;
 };
 
 #endif /* __FILE_CONNECTION_h_ */

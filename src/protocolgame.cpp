@@ -620,8 +620,12 @@ void ProtocolGame::parsePing(InputMessage&)
 {
 	if(g_game.hasGameFeature(GAME_FEATURE_PING))
 	{
-		if(++m_pingReceived == m_pingSent)
+		if(m_pingReceived != m_pingSent)
 			g_ping = SDL_static_cast(Uint16, SDL_GetTicks() - m_pingTime);
+
+		//Any answer will do: one that got lost must not end the pings
+		m_pingReceived = m_pingSent;
+		m_pingAnswered = true;
 	}
 	else
 		sendPingBack();
@@ -2774,8 +2778,12 @@ void ProtocolGame::parseChannels(InputMessage& msg)
 	else
 	{
 		//Our emulated ping for older versions
-		if(++m_pingReceived == m_pingSent)
+		if(m_pingReceived != m_pingSent)
 			g_ping = SDL_static_cast(Uint16, SDL_GetTicks() - m_pingTime);
+
+		//Any answer will do: one that got lost must not end the pings
+		m_pingReceived = m_pingSent;
+		m_pingAnswered = true;
 
 		Uint8 count = msg.getU8();
 		for(Uint8 i = 0; i < count; ++i)
@@ -6195,7 +6203,7 @@ void ProtocolGame::onConnect()
 
 void ProtocolGame::onConnectionError(ConnectionError error)
 {
-	if(!m_skipErrors)
+	if(!m_skipErrors || error == CONNECTION_ERROR_NO_ANSWER)
 		m_lastError = error;
 }
 
@@ -6231,6 +6239,9 @@ void ProtocolGame::onDisconnect()
 				break;
 			case CONNECTION_ERROR_PROTOCOL_FAIL:
 				UTIL_messageBox("Connection Failed", "Cannot connect to a game server.\n\nError: Protocol mismatched.");
+				break;
+			case CONNECTION_ERROR_NO_ANSWER:
+				UTIL_messageBox("Connection Lost", "The server stopped answering.\n\nPlease log in again.");
 				break;
 			default: break;
 		}
@@ -6379,9 +6390,9 @@ void ProtocolGame::sendLogout()
 	onSend(msg);
 }
 
-void ProtocolGame::sendPing()
+void ProtocolGame::sendPing(bool again)
 {
-	if(m_pingReceived != m_pingSent)
+	if(m_pingReceived != m_pingSent && !again)
 		return;
 
 	if(g_game.hasGameFeature(GAME_FEATURE_EXTENDED_CLIENT_PING))

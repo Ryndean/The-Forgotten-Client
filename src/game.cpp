@@ -26,6 +26,7 @@
 #include "creature.h"
 #include "protocolgame.h"
 #include "protocolfeatures.h"
+#include "connection.h"
 #include "automap.h"
 #include "container.h"
 
@@ -39,6 +40,7 @@ extern Engine g_engine;
 extern Automap g_automap;
 extern Connection* g_connection;
 extern Uint32 g_frameTime;
+extern Uint32 g_frameDiff;
 
 Game::Game() : m_autoWalkDestination(0xFFFF, 0xFFFF, 0xFF), m_limitWalkDestination(0xFFFF, 0xFFFF, 0xFF), m_lastCancelWalkPos(0xFFFF, 0xFFFF, 0xFF), m_heightBlockStopPos(0xFFFF, 0xFFFF, 0xFF)
 {
@@ -69,6 +71,9 @@ void Game::reset()
 	m_actionEndsWalk = false;
 	m_pendingSays.clear();
 	m_lastSayTime = 0;
+	m_serverAsked = false;
+	m_serverSilent = false;
+	m_logoutWaiting = false;
 	m_autoWalkDestination = Position(0xFFFF, 0xFFFF, 0xFF);
 	m_limitWalkDestination = Position(0xFFFF, 0xFFFF, 0xFF);
 	m_lastCancelWalkPos = Position(0xFFFF, 0xFFFF, 0xFF);
@@ -996,7 +1001,59 @@ void Game::sendLogout()
 	{
 		ProtocolGame* game = GET_SAFE_PROTOCOLGAME;
 		if(game && game->canPerformAction())
+		{
 			game->sendLogout();
+			if(!m_logoutWaiting)
+			{
+				m_logoutWaiting = true;
+				m_logoutTime = 0;
+				m_logoutReceivedCount = g_connection->getReceivedCount();
+			}
+		}
+	}
+}
+
+void Game::checkServerAnswers()
+{
+	//When the server stopped answering, the game used to stand still without a word and the client had
+	//to be closed: the logout waits for the server to end the connection
+	if(!g_engine.isIngame() || !g_connection || g_connection->getConnectionStatus() != CONNECTION_STATE_CONNECTED)
+		return;
+
+	ProtocolGame* game = GET_SAFE_PROTOCOLGAME;
+	if(!game)
+		return;
+
+	Uint32 silentTime = g_connection->getSilentTime();
+	if(silentTime < SERVER_SILENT_ASK)
+		m_serverAsked = false;
+	else if(!m_serverAsked)
+	{
+		m_serverAsked = true;
+		game->sendPing(true);
+	}
+
+	if(m_serverSilent && silentTime < SERVER_SILENT_ASK)
+	{
+		m_serverSilent = false;
+		g_chat.addChannelMessage(CHANNEL_ID_DEFAULT, MessageStatus, 0, std::string(), 0, "The server answers again.", time(NULL));
+	}
+	else if(!m_serverSilent && silentTime >= SERVER_SILENT_NOTICE && game->isPingUnanswered())
+	{
+		m_serverSilent = true;
+		g_chat.addChannelMessage(CHANNEL_ID_DEFAULT, MessageStatus, 0, std::string(), 0, "The server has stopped answering. You can wait, or log out to return to the character list.", time(NULL));
+	}
+
+	if(m_logoutWaiting)
+	{
+		m_logoutTime += UTIL_min<Uint32>(g_frameDiff, 250);
+		if(g_connection->getReceivedCount() != m_logoutReceivedCount)
+			m_logoutWaiting = false; //it is there: it ends the connection itself, or said why we can't log out
+		else if(m_serverSilent || m_logoutTime >= LOGOUT_ANSWER_TIMEOUT)
+		{
+			m_logoutWaiting = false;
+			g_connection->closeConnection();
+		}
 	}
 }
 

@@ -138,6 +138,12 @@ const Uint32 SAY_MAX_WAIT = 250;
 //How long after an action the server's cancel of the map walk is still taken as an answer to it
 const Uint32 ACTION_WALK_CANCEL_WINDOW = 2000;
 
+//The server sent nothing for this long: ask it once more, then tell the player
+const Uint32 SERVER_SILENT_ASK = 5000;
+const Uint32 SERVER_SILENT_NOTICE = 10000;
+//A logout the server doesn't answer ends the session here after this long
+const Uint32 LOGOUT_ANSWER_TIMEOUT = 5000;
+
 #define GAME_MAX_CONTAINERS 16
 #define GAME_PANEL_FIXED_WIDTH 176
 #define GAME_PANEL_MINIMUM_HEIGHT 57

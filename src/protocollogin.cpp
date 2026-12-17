@@ -418,6 +418,7 @@ void ProtocolLogin::onDisconnect()
 				UTIL_messageBox("Connection Failed", "Cannot connect to a login server.\n\nError: Connection refused.");
 				break;
 			case CONNECTION_ERROR_TIMEOUT:
+			case CONNECTION_ERROR_NO_ANSWER:
 				UTIL_messageBox("Connection Failed", "Cannot connect to a login server.\n\nError: Connection timed out.");
 				break;
 			case CONNECTION_ERROR_RECV_FAIL:

@@ -143,6 +143,7 @@ class Game
 
 		void sendEnterGame();
 		void sendLogout();
+		void checkServerAnswers();
 		void sendAutoWalk(const std::vector<Direction>& path);
 		void sendWalk(Direction dir);
 		void sendTurn(Direction dir);
@@ -401,6 +402,11 @@ class Game
 		std::vector<PendingSay> m_pendingSays; // spells and chat waiting for a moment between two steps (sendSay)
 		Uint32 m_lastSayTime = 0;
 
+		bool m_serverAsked = false; // the server went quiet and was sent one more ping (checkServerAnswers)
+		bool m_serverSilent = false; // the player has been told that the server doesn't answer
+		bool m_logoutWaiting = false; // a logout was sent and nothing came from the server since
+		Uint32 m_logoutTime = 0;
+		Uint32 m_logoutReceivedCount = 0;
 
 		Sint32 m_playerTournamentFactor = 0;
 		Sint32 m_playerCharmPoints = 0;

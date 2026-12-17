@@ -726,7 +726,8 @@ class ProtocolGame : public Protocol
 		void sendSecondaryLogin();
 		void sendEnterGame();
 		void sendLogout();
-		void sendPing();
+		bool isPingUnanswered() {return (m_pingAnswered && m_pingReceived != m_pingSent);}
+		void sendPing(bool again = false);
 		void sendPingBack();
 		void sendConnectionPingBack();
 		void sendUpdateTile(const Position& position);
@@ -1183,6 +1184,7 @@ class ProtocolGame : public Protocol
 		Uint32 m_pingReceived = 0;
 		Uint32 m_pingSent = 0;
 		Uint32 m_pingTime = 0;
+		bool m_pingAnswered = false; //the server answers our pings
 
 		ConnectionError m_lastError = CONNECTION_ERROR_INVALID;
 		bool m_skipErrors = false;
