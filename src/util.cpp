@@ -385,7 +385,9 @@ Uint32 UTIL_ctz(Uint32 mask)
 Uint32 UTIL_clz(Uint32 mask)
 {
 	#if ((__GNUC__ >= 4) || ((__GNUC__ == 3) && (__GNUC_MINOR__ >= 4)))
-	return __builtin_clz(mask);
+	//The index of the highest set bit, like the other branches below and what base_uint::bits() expects.
+	//__builtin_clz counts the leading zero bits instead, which broke the RSA login on Linux.
+	return 31 - __builtin_clz(mask);
 	#elif defined(__GNUC__)
 	Uint32 pos;
 	asm("bsr %1, %0" : "=r" (pos) : "rm" (mask));
