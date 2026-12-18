@@ -1969,3 +1969,84 @@ void Chat::render(iRect& rect)
 	selectedchannel->channelConsole->setRect(cRect);
 	selectedchannel->channelConsole->render();
 }
+
+void Chat::rememberOpenChannels()
+{
+	// As the original client does when its chat window closes: every open chat channel, in tab order,
+	// is kept for the whole client (config.cfg "OpenChannel"; the original's Tibia.cfg has the same
+	// lines). Private chats and the client's own tabs (Default, Server Log, NPCs, reports) are not
+	// kept, nor a private channel of the player's own (it is gone after the logout).
+	std::vector<std::pair<Uint16, std::string>> openChannels;
+	for(std::vector<Channel>::iterator it = m_channels.begin(), end = m_channels.end(); it != end; ++it)
+	{
+		Channel& channel = (*it);
+		if(!channel.privateChannel && channel.channelId <= 0xFFFF && channel.channelId != m_ownPrivatechannel && channel.channelId != m_ruleViolationQueue)
+			openChannels.emplace_back(SDL_static_cast(Uint16, channel.channelId), channel.channelName);
+	}
+
+	// Written at once, so the list isn't lost if the client is closed in a way that skips its normal
+	// exit (a crash, the task manager)
+	if(openChannels != g_engine.getOpenChannels())
+	{
+		g_engine.setOpenChannels(openChannels);
+		g_engine.saveCFG();
+	}
+}
+
+void Chat::rejoinOpenChannels()
+{
+	// As the original client does when its chat window is made at login: asks to join every kept
+	// channel at once. The tabs are also put up right away, behind Default, so they are there from the
+	// first frame instead of appearing when the server's answers come in; a tab the server doesn't
+	// confirm (a guild channel without a guild any more) is taken away again, see checkRejoins().
+	m_rejoinPending.clear();
+	m_rejoinTime = SDL_GetTicks();
+	const std::vector<std::pair<Uint16, std::string>>& openChannels = g_engine.getOpenChannels();
+	for(std::vector<std::pair<Uint16, std::string>>::const_iterator it = openChannels.begin(), end = openChannels.end(); it != end; ++it)
+	{
+		Uint32 channelId = SDL_static_cast(Uint32, it->first);
+		if(getChannel(channelId))
+			continue;
+
+		if(!it->second.empty())
+			openChannel(channelId, it->second);
+
+		m_rejoinPending.push_back(it->first);
+		g_game.sendOpenChannel(it->first);
+	}
+}
+
+bool Chat::takeRejoin(Uint16 channelId)
+{
+	// True when this open answers the login rejoin: its tab is normally up already, and Default stays
+	// in front
+	for(std::vector<Uint16>::iterator it = m_rejoinPending.begin(), end = m_rejoinPending.end(); it != end; ++it)
+	{
+		if((*it) == channelId)
+		{
+			m_rejoinPending.erase(it);
+			return true;
+		}
+	}
+	return false;
+}
+
+void Chat::checkRejoins()
+{
+	// A rejoined channel's tab the server hasn't confirmed within 10 s is taken away. Not joined on the
+	// server, so nothing is sent: only the tab goes.
+	if(m_rejoinPending.empty() || SDL_GetTicks() - m_rejoinTime < 10000)
+		return;
+
+	std::vector<Uint16> pending;
+	pending.swap(m_rejoinPending);
+	for(std::vector<Uint16>::iterator it = pending.begin(), end = pending.end(); it != end; ++it)
+	{
+		Channel* channel = getChannel(SDL_static_cast(Uint32, *it));
+		if(!channel)
+			continue;
+
+		channel->alreadyClosed = true;
+		leaveChannel(SDL_static_cast(Uint32, *it));
+	}
+}

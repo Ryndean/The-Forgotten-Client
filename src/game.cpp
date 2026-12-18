@@ -913,6 +913,18 @@ void Game::processChannelList(std::vector<ChannelDetail>& channels)
 
 void Game::processOpenChannel(Uint16 channelId, const std::string& channelName)
 {
+	//A channel joined again at login (as the original client does): its tab is normally up already
+	//(put up at login), and Default stays in front
+	if(g_chat.takeRejoin(channelId))
+	{
+		Channel* channel = g_chat.getChannel(SDL_static_cast(Uint32, channelId));
+		if(!channel)
+			g_chat.openChannel(SDL_static_cast(Uint32, channelId), channelName);
+		else if(channel->channelName != channelName)
+			channel->channelName = channelName;
+		return;
+	}
+
 	g_chat.openChannel(SDL_static_cast(Uint32, channelId), channelName);
 	g_chat.setCurrentChannel(SDL_static_cast(Uint32, channelId));
 }
@@ -2117,6 +2129,7 @@ void Game::sendPendingSays()
 void Game::update()
 {
 	sendPendingSays();
+	g_chat.checkRejoins();
 
 	if(m_walkRetryAfterAction)
 	{

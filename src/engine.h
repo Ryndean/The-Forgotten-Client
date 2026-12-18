@@ -318,6 +318,8 @@ class Engine
 		bool isMovementKey(SDL_Keycode key);
 		SDL_INLINE bool hasClassicControl() {return m_classicControl;}
 		SDL_INLINE bool hasAutoChaseOff() {return m_autoChaseOff;}
+		void setOpenChannels(const std::vector<std::pair<Uint16, std::string>>& channels) {m_openChannels = channels;}
+		const std::vector<std::pair<Uint16, std::string>>& getOpenChannels() {return m_openChannels;}
 		SDL_INLINE bool hasWasdWalking() {return m_wasdWalking;}
 		SDL_INLINE bool isChatInputEnabled() {return m_chatInputEnabled;}
 		SDL_INLINE bool isChatInputTemporary() {return m_chatInputTemporary;}
@@ -504,6 +506,7 @@ class Engine
 
 		bool m_classicControl = true;
 		bool m_autoChaseOff = true;
+		std::vector<std::pair<Uint16, std::string>> m_openChannels;//chat channels (id, name) joined again at login, as the original client's OpenChannel lines
 		bool m_wasdWalking = false;
 		bool m_smartWalking = false;
 		bool m_chatInputEnabled = true;

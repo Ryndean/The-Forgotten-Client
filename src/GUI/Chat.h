@@ -132,6 +132,12 @@ class Chat
 		void processRuleViolationReport(const std::string& name, const std::string& text);
 		Uint32 getRuleViolationQueue() {return m_ruleViolationQueue;}
 		Uint32 getReportChannel(const std::string& name);
+
+		//Chat channels joined again at login, as the original client does
+		void rememberOpenChannels();
+		void rejoinOpenChannels();
+		bool takeRejoin(Uint16 channelId);
+		void checkRejoins();
 		void render(iRect& rect);
 
 	protected:
@@ -148,6 +154,8 @@ class Chat
 		Uint32 m_ownPrivatechannel = SDL_static_cast(Uint32, -1);
 		Uint32 m_ruleViolationQueue = SDL_static_cast(Uint32, -1);
 		std::map<Uint32, std::string> m_reportChannels;//Gamemaster: tab id -> the player whose report it is
+		std::vector<Uint16> m_rejoinPending;//channels asked for at login, not answered yet
+		Uint32 m_rejoinTime = 0;
 		Uint32 m_nextReportChannel = 0;
 		Uint32 m_ignoreListTime = 0;
 		Uint8 m_ignoreListStatus = 0;

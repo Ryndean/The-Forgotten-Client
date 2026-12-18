@@ -317,6 +317,18 @@ void Engine::loadCFG()
 		m_classicControl = (data == "yes" ? true : false);
 		data = cfg.fetchKey("AutoChaseOff");
 		m_autoChaseOff = (data == "yes" ? true : false);
+		m_openChannels.clear();
+		StringVector openChannels = cfg.fetchKeys("OpenChannel");
+		for(StringVector::iterator it = openChannels.begin(), end = openChannels.end(); it != end; ++it)
+		{
+			//"<id>|<name>"; the name lets the tab show from the first frame (a bare "<id>" still works)
+			Uint32 channelId = SDL_static_cast(Uint32, SDL_strtoul((*it).c_str(), NULL, 10));
+			if((*it).empty() || channelId > 0xFFFF)
+				continue;
+
+			std::string::size_type bar = (*it).find('|');
+			m_openChannels.emplace_back(SDL_static_cast(Uint16, channelId), (bar == std::string::npos ? std::string() : (*it).substr(bar + 1)));
+		}
 		data = cfg.fetchKey("WasdWalking");
 		if(!data.empty())
 			m_wasdWalking = (data == "yes" ? true : false);
@@ -682,6 +694,8 @@ void Engine::saveCFG()
 		cfg.insertKey("ClassicControl", std::string(g_buffer, SDL_static_cast(size_t, len)));
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%s", (m_autoChaseOff ? "yes" : "no"));
 		cfg.insertKey("AutoChaseOff", std::string(g_buffer, SDL_static_cast(size_t, len)));
+		for(std::vector<std::pair<Uint16, std::string>>::iterator it = m_openChannels.begin(), end = m_openChannels.end(); it != end; ++it)
+			cfg.insertKey("OpenChannel", std::to_string(SDL_static_cast(Uint32, it->first)) + "|" + it->second);
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%s", (m_wasdWalking ? "yes" : "no"));
 		cfg.insertKey("WasdWalking", std::string(g_buffer, SDL_static_cast(size_t, len)));
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%s", (m_smartWalking ? "yes" : "no"));
@@ -1003,6 +1017,9 @@ void Engine::terminate()
 		m_windowCachedW = m_windowW;
 		m_windowCachedH = m_windowH;
 	}
+	//Closing the client while in the game: keep the open chat channels first
+	if(m_ingame)
+		g_chat.rememberOpenChannels();
 	clearWindows();
 	clearPanels();
 	checkReleaseQueue();
@@ -5193,10 +5210,13 @@ void Engine::processGameStart()
 
 	recalculateGameWindow();
 	m_parentWindows.clear();
+	g_chat.rejoinOpenChannels();
 }
 
 void Engine::processGameEnd()
 {
+	if(m_ingame)
+		g_chat.rememberOpenChannels();
 	m_ingame = false;
 	g_ping = 0;
 
