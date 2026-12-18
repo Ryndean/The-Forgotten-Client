@@ -988,6 +988,17 @@ void ProtocolGame::parseTileMoveCreature(InputMessage& msg)
 
 	const Position toPos = msg.getPosition();
 	Tile* newTile = g_map.getTile(toPos);
+	if(oldTile && !creature && g_game.hasGameFeature(GAME_FEATURE_UPDATE_TILE))
+	{
+		// The square the server moves a creature from doesn't hold it here: our copy of the map has
+		// lost track of it. Ignoring the move left the creature standing still on screen until some
+		// later packet put it right, when it jumped. Ask the server for both squares again (packet
+		// 0xC9, which the original 7.72 client also sends when a move names a square it is still
+		// waiting on), so the creature shows up where it really is at once.
+		sendUpdateTile(fromPos);
+		if(newTile && toPos != fromPos)
+			sendUpdateTile(toPos);
+	}
 	if(!newTile)
 	{
 		Sint32 len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%s(X: %u, Y: %u, Z: %u).", "[ProtocolGame::parseTileMoveCreature] New tile not found", SDL_static_cast(Uint32, toPos.x), SDL_static_cast(Uint32, toPos.y), SDL_static_cast(Uint32, toPos.z));
@@ -9219,6 +9230,20 @@ Sint32 ProtocolGame::setTileDescription(InputMessage& msg, const Position& posit
 		}
 
 		Thing* thing = internalGetThing(msg, position);
+		if(tile && thing && thing->isCreature())
+		{
+			// A creature can only stand on one square: one the client already knows, sent again as
+			// part of this square (a square asked for again, see parseTileMoveCreature), leaves the
+			// square our copy of the map had it on, or it would be drawn twice
+			Creature* creature = thing->getCreature();
+			const Position& oldPosition = creature->getCurrentPosition();
+			if(oldPosition != position)
+			{
+				Tile* oldTile = g_map.getTile(oldPosition);
+				if(oldTile && oldTile != tile)
+					oldTile->removeThing(creature);
+			}
+		}
 		if(tile)
 			tile->addThing(thing);
 	}
