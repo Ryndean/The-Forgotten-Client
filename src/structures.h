@@ -24,35 +24,29 @@
 
 #include "defines.h"
 
-struct Hotkey_Text
-{
-	Uint8 type;
-	bool sendAutomatically;
-	std::string* text;
-};
-
-struct Hotkey_Item
-{
-	Uint8 type;
-	Uint8 usageType;
-	Uint16 itemId;
-	Uint8 itemSubtype;
-};
-
-typedef union HotkeyAction
-{
-	Uint8 type;
-	Hotkey_Text text;
-	Hotkey_Item item;
-} HotkeyAction;
-
 struct HotkeyUsage
 {
-	HotkeyAction action;
 	SDL_Keycode keycode;
 	ClientHotkeys hotkey;
 	Uint16 modifers;
 	Uint8 keyid;
+};
+
+//A hotkey the player made in the hotkey window: a key that says a text, puts it in the chat line, or
+//uses an item (itemId is 0 for a text hotkey)
+struct PlayerHotkey
+{
+	PlayerHotkey() : keycode(SDLK_UNKNOWN), modifers(KMOD_NONE), sendAutomatically(false), itemId(0), itemSubtype(0), itemUsageType(CLIENT_HOTKEY_ACTION_WITHCROSSHAIRS) {}
+
+	bool isEmpty() const {return (text.empty() && itemId == 0);}
+
+	SDL_Keycode keycode;
+	Uint16 modifers;
+	std::string text;
+	bool sendAutomatically;
+	Uint16 itemId;
+	Uint8 itemSubtype;
+	Uint8 itemUsageType;
 };
 
 struct ClientActionData

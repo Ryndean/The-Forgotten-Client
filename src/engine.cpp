@@ -571,6 +571,7 @@ void Engine::loadCFG()
 		m_rightPanel = SDL_static_cast(Sint32, SDL_strtol(data.c_str(), NULL, 10));
 		m_rightPanel = (m_rightPanel == 0 ? GUI_PANEL_MAIN : m_rightPanel + GUI_PANEL_EXTRA_RIGHT_START - 1);
 
+		std::vector<PlayerHotkey> playerHotkeys;
 		vectorData = cfg.fetchKeys("HotkeyAction");
 		for(StringVector::iterator it = vectorData.begin(), end = vectorData.end(); it != end; ++it)
 		{
@@ -588,13 +589,12 @@ void Engine::loadCFG()
 			if(p3 == std::string::npos || p3 <= p2)
 				continue;
 
-			SDL_Keycode keycode = SDL_static_cast(SDL_Keycode, SDL_strtol(data.substr(0, p1).c_str(), NULL, 10));
-			Uint16 modifers = SDL_static_cast(Uint16, SDL_strtoul(data.substr(p1 + 1, p2 - p1 - 1).c_str(), NULL, 10));
-			std::string text = data.substr(p2 + 1, p3 - p2 - 1);
-			bool sendAuto = (data.substr(p3 + 1) == "yes");
-
-			if(!text.empty())
-				bindHotkeyAction(keycode, modifers, text, sendAuto);
+			PlayerHotkey hotkey;
+			hotkey.keycode = SDL_static_cast(SDL_Keycode, SDL_strtol(data.substr(0, p1).c_str(), NULL, 10));
+			hotkey.modifers = SDL_static_cast(Uint16, SDL_strtoul(data.substr(p1 + 1, p2 - p1 - 1).c_str(), NULL, 10));
+			hotkey.text = data.substr(p2 + 1, p3 - p2 - 1);
+			hotkey.sendAutomatically = (data.substr(p3 + 1) == "yes");
+			playerHotkeys.push_back(hotkey);
 		}
 
 		vectorData = cfg.fetchKeys("HotkeyItem");
@@ -617,15 +617,17 @@ void Engine::loadCFG()
 			if(p4 == std::string::npos)
 				continue;
 
-			SDL_Keycode keycode = SDL_static_cast(SDL_Keycode, SDL_strtol(data.substr(0, p1).c_str(), NULL, 10));
-			Uint16 modifers = SDL_static_cast(Uint16, SDL_strtoul(data.substr(p1 + 1, p2 - p1 - 1).c_str(), NULL, 10));
-			Uint16 itemId = SDL_static_cast(Uint16, SDL_strtoul(data.substr(p2 + 1, p3 - p2 - 1).c_str(), NULL, 10));
-			Uint8 itemSubtype = SDL_static_cast(Uint8, SDL_strtoul(data.substr(p3 + 1, p4 - p3 - 1).c_str(), NULL, 10));
-			Uint8 usageType = SDL_static_cast(Uint8, SDL_strtoul(data.substr(p4 + 1).c_str(), NULL, 10));
-
-			if(itemId != 0)
-				bindHotkeyItem(keycode, modifers, itemId, itemSubtype, usageType);
+			PlayerHotkey hotkey;
+			hotkey.keycode = SDL_static_cast(SDL_Keycode, SDL_strtol(data.substr(0, p1).c_str(), NULL, 10));
+			hotkey.modifers = SDL_static_cast(Uint16, SDL_strtoul(data.substr(p1 + 1, p2 - p1 - 1).c_str(), NULL, 10));
+			hotkey.itemId = SDL_static_cast(Uint16, SDL_strtoul(data.substr(p2 + 1, p3 - p2 - 1).c_str(), NULL, 10));
+			hotkey.itemSubtype = SDL_static_cast(Uint8, SDL_strtoul(data.substr(p3 + 1, p4 - p3 - 1).c_str(), NULL, 10));
+			hotkey.itemUsageType = SDL_static_cast(Uint8, SDL_strtoul(data.substr(p4 + 1).c_str(), NULL, 10));
+			if(hotkey.itemUsageType < CLIENT_HOTKEY_ACTION_USEITEM || hotkey.itemUsageType > CLIENT_HOTKEY_ACTION_WITHCROSSHAIRS)
+				hotkey.itemUsageType = CLIENT_HOTKEY_ACTION_WITHCROSSHAIRS;
+			playerHotkeys.push_back(hotkey);
 		}
+		setPlayerHotkeys(playerHotkeys);
 	}
 	#if CLIENT_OVVERIDE_VERSION > 0
 	if(!versionConfigured)
@@ -869,38 +871,28 @@ void Engine::saveCFG()
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%d", (m_rightPanel == GUI_PANEL_MAIN ? 0 : m_rightPanel - GUI_PANEL_EXTRA_RIGHT_START + 1));
 		cfg.insertKey("RightSidebars", std::string(g_buffer, SDL_static_cast(size_t, len)));
 
-		for(std::vector<HotkeyUsage>::iterator it = m_hotkeys.begin(), end = m_hotkeys.end(); it != end; ++it)
+		for(std::vector<PlayerHotkey>::iterator it = m_playerHotkeys.begin(), end = m_playerHotkeys.end(); it != end; ++it)
 		{
-			HotkeyUsage& hk = (*it);
-			if(hk.hotkey != CLIENT_HOTKEY_ACTION)
-				continue;
-
-			if(hk.action.type == CLIENT_HOTKEY_ACTION_TEXT && hk.action.text.text && !hk.action.text.text->empty())
+			PlayerHotkey& hotkey = (*it);
+			std::string entry;
+			entry += std::to_string(SDL_static_cast(Sint32, hotkey.keycode));
+			entry += '|';
+			entry += std::to_string(SDL_static_cast(Uint32, hotkey.modifers));
+			entry += '|';
+			if(!hotkey.text.empty())
 			{
-				std::string entry;
-				entry += std::to_string(SDL_static_cast(Sint32, hk.keycode));
+				entry += hotkey.text;
 				entry += '|';
-				entry += std::to_string(SDL_static_cast(Uint32, hk.modifers));
-				entry += '|';
-				entry += *hk.action.text.text;
-				entry += '|';
-				entry += (hk.action.text.sendAutomatically ? "yes" : "no");
+				entry += (hotkey.sendAutomatically ? "yes" : "no");
 				cfg.insertKey("HotkeyAction", entry);
 			}
-			else if(hk.action.type >= CLIENT_HOTKEY_ACTION_USEITEM &&
-				hk.action.type <= CLIENT_HOTKEY_ACTION_WITHCROSSHAIRS &&
-				hk.action.item.itemId != 0)
+			else if(hotkey.itemId != 0)
 			{
-				std::string entry;
-				entry += std::to_string(SDL_static_cast(Sint32, hk.keycode));
+				entry += std::to_string(SDL_static_cast(Uint32, hotkey.itemId));
 				entry += '|';
-				entry += std::to_string(SDL_static_cast(Uint32, hk.modifers));
+				entry += std::to_string(SDL_static_cast(Uint32, hotkey.itemSubtype));
 				entry += '|';
-				entry += std::to_string(SDL_static_cast(Uint32, hk.action.item.itemId));
-				entry += '|';
-				entry += std::to_string(SDL_static_cast(Uint32, hk.action.item.itemSubtype));
-				entry += '|';
-				entry += std::to_string(SDL_static_cast(Uint32, hk.action.item.usageType));
+				entry += std::to_string(SDL_static_cast(Uint32, hotkey.itemUsageType));
 				cfg.insertKey("HotkeyItem", entry);
 			}
 		}
@@ -1484,6 +1476,11 @@ bool Engine::isMovementKey(SDL_Keycode key)
 
 void Engine::onKeyDown(SDL_Event& event)
 {
+	//The hotkey window is waiting for the key of a hotkey
+	if(UTIL_hotkeyKeyDown(event))
+		return;
+	m_dropHotkeyText = false;
+
 	if(m_contextMenu)
 		return;
 
@@ -1493,7 +1490,19 @@ void Engine::onKeyDown(SDL_Event& event)
 		m_description = NULL;
 	}
 
-	HotkeyUsage* hotkey = getHotkey(event.key.keysym.sym, event.key.keysym.mod);
+	//A hotkey the player made takes the key over from the client's own use of it. A key that types
+	//(letters and numbers, alone or with Shift or AltGr) only works while the chat is off.
+	PlayerHotkey* playerHotkey = NULL;
+	if(m_ingame && !m_showLogger && !m_actWindow)
+	{
+		SDL_Keycode key = event.key.keysym.sym;
+		Uint16 mods = event.key.keysym.mod;
+		bool altGr = (!(key & SDLK_SCANCODE_MASK) && key >= SDLK_SPACE && key != SDLK_DELETE && (mods & KMOD_CTRL) && (mods & KMOD_ALT) && (SDL_GetModState() & KMOD_RALT));
+		if(!m_chatInputEnabled || !(UTIL_isTypingHotkey(key, mods) || altGr))
+			playerHotkey = getPlayerHotkey(key, mods);
+	}
+
+	HotkeyUsage* hotkey = (playerHotkey ? NULL : getHotkey(event.key.keysym.sym, event.key.keysym.mod));
 	auto isNumPadMovementKey = [](SDL_Keycode key) -> bool
 	{
 		switch(key)
@@ -1636,9 +1645,10 @@ void Engine::onKeyDown(SDL_Event& event)
 				return;
 			}
 
-			//While walking, Ctrl with a walking key turns, and Ctrl with a diagonal key does nothing: their
-			//usual functions (Skills window, logout, close channel) are too easy to hit by accident here
-			if(!m_chatInputEnabled && event.key.keysym.mod == KMOD_CTRL)
+			//While walking, Ctrl with a walking key turns, and Ctrl with a diagonal key does nothing unless
+			//the player made a hotkey of it: their usual functions (Skills window, logout, close channel)
+			//are too easy to hit by accident here
+			if(!playerHotkey && !m_chatInputEnabled && event.key.keysym.mod == KMOD_CTRL)
 			{
 				switch(event.key.keysym.sym)
 				{
@@ -1650,6 +1660,14 @@ void Engine::onKeyDown(SDL_Event& event)
 					default: break;
 				}
 			}
+		}
+
+		if(playerHotkey)
+		{
+			m_dropHotkeyText = true;
+			if(event.key.repeat == 0)
+				runPlayerHotkey(*playerHotkey);
+			return;
 		}
 
 		Uint16 modsNoLocks = event.key.keysym.mod & ~(KMOD_NUM | KMOD_CAPS | KMOD_MODE);
@@ -1957,71 +1975,6 @@ void Engine::onKeyDown(SDL_Event& event)
 				case CLIENT_HOTKEY_MISC_PREVIOUSPRESET:
 				{
 					//Switch to previous preset
-				}
-				break;
-				case CLIENT_HOTKEY_ACTION:
-				{
-					if(event.key.repeat == 0 && hotkey->action.type == CLIENT_HOTKEY_ACTION_TEXT && hotkey->action.text.text && !hotkey->action.text.text->empty())
-					{
-						if(hotkey->action.text.sendAutomatically)
-							g_game.sendSay(MessageSay, 0, std::string(), *hotkey->action.text.text);
-						else
-						{
-							GUI_TextBox* chatInput = g_chat.getTextBox();
-							if(chatInput)
-								chatInput->setText(*hotkey->action.text.text);
-						}
-					}
-					else if(event.key.repeat == 0 &&
-						hotkey->action.type >= CLIENT_HOTKEY_ACTION_USEITEM &&
-						hotkey->action.type <= CLIENT_HOTKEY_ACTION_WITHCROSSHAIRS &&
-						hotkey->action.item.itemId != 0)
-					{
-						Position hotkeyPosition(0xFFFF, 0, 0);
-						switch(hotkey->action.item.usageType)
-						{
-							case CLIENT_HOTKEY_ACTION_USEITEM:
-							{
-								g_game.sendUseItem(hotkeyPosition,
-									hotkey->action.item.itemId,
-									hotkey->action.item.itemSubtype,
-									g_game.findEmptyContainerId());
-							}
-							break;
-							case CLIENT_HOTKEY_ACTION_USEONYOURSELF:
-							{
-								g_game.sendUseOnCreature(hotkeyPosition,
-									hotkey->action.item.itemId,
-									hotkey->action.item.itemSubtype,
-									g_game.getPlayerID());
-							}
-							break;
-							case CLIENT_HOTKEY_ACTION_USEONTARGET:
-							{
-								Uint32 attackId = g_game.getAttackID();
-								if(attackId != 0)
-								{
-									g_game.sendUseOnCreature(hotkeyPosition,
-										hotkey->action.item.itemId,
-										hotkey->action.item.itemSubtype,
-										attackId);
-								}
-								else
-									g_game.processTextMessage(MessageFailure, "You must select a target first.");
-							}
-							break;
-							case CLIENT_HOTKEY_ACTION_WITHCROSSHAIRS:
-							{
-								setActionData(CLIENT_ACTION_FIRST, 0,
-									hotkey->action.item.itemId,
-									0xFFFF, 0, 0,
-									hotkey->action.item.itemSubtype);
-								setAction(CLIENT_ACTION_USEWITH);
-							}
-							break;
-							default: break;
-						}
-					}
 				}
 				break;
 				default: break;
@@ -2515,19 +2468,13 @@ void Engine::onLMouseUp(Sint32 x, Sint32 y)
 				}
 			}
 
-			if(itemui)
-				bindHotkeyItem(m_pendingHotkeyItemKey, m_pendingHotkeyItemModifiers,
-					itemui->getID(), itemui->getItemSubtype(), CLIENT_HOTKEY_ACTION_WITHCROSSHAIRS);
-			else if(item)
-				bindHotkeyItem(m_pendingHotkeyItemKey, m_pendingHotkeyItemModifiers,
-					item->getID(), item->getItemSubtype(), CLIENT_HOTKEY_ACTION_WITHCROSSHAIRS);
-			else
+			Uint16 itemId = (itemui ? itemui->getID() : (item ? item->getID() : 0));
+			Uint8 itemSubtype = (itemui ? itemui->getItemSubtype() : (item ? item->getItemSubtype() : 0));
+			if(itemId == 0)
 				g_game.processTextMessage(MessageFailure, "Select an item or rune for the hotkey.");
 
-			m_pendingHotkeyItemKey = SDLK_UNKNOWN;
-			m_pendingHotkeyItemModifiers = KMOD_NONE;
 			setAction(CLIENT_ACTION_NONE);
-			UTIL_hotkeyOptions();
+			UTIL_hotkeyObjectPicked(itemId, itemSubtype);
 		}
 		else if((!(mouseState & SDL_BUTTON_RMASK) && m_actionData == CLIENT_ACTION_EXTRAMOUSE) || m_actionData == CLIENT_ACTION_LEFTMOUSE)
 		{
@@ -3176,6 +3123,17 @@ void Engine::onWheel(Sint32 x, Sint32 y, bool wheelUP)
 
 void Engine::onTextInput(const char* textInput)
 {
+	//The text of a key the hotkey window took as a hotkey key
+	if(UTIL_hotkeyTextInput())
+		return;
+
+	//Some systems also send the letter of a key pressed with Alt; as a hotkey it must not reach the chat
+	if(m_dropHotkeyText)
+	{
+		m_dropHotkeyText = false;
+		return;
+	}
+
 	if(m_showLogger)
 	{
 		g_logger.onTextInput(textInput);
@@ -3311,7 +3269,6 @@ void Engine::bindHotkey(ClientHotkeyKeys hotKey, SDL_Keycode key, Uint16 mods, C
 	}
 
 	HotkeyUsage newHotkey;
-	newHotkey.action.type = CLIENT_HOTKEY_ACTION_NONE;
 	newHotkey.keycode = key;
 	newHotkey.hotkey = hotkeyType;
 	newHotkey.modifers = mods;
@@ -3320,121 +3277,85 @@ void Engine::bindHotkey(ClientHotkeyKeys hotKey, SDL_Keycode key, Uint16 mods, C
 	m_hotkeys.push_back(newHotkey);
 }
 
-void Engine::bindHotkeyAction(SDL_Keycode key, Uint16 mods, const std::string& text, bool sendAutomatically)
+PlayerHotkey* Engine::getPlayerHotkey(SDL_Keycode key, Uint16 mods)
 {
-	// Find existing entry or create new one
-	std::map<Uint16, std::map<SDL_Keycode, size_t>>::iterator mit = m_hotkeyFastAccess.find(mods);
-	if(mit != m_hotkeyFastAccess.end())
+	for(std::vector<PlayerHotkey>::iterator it = m_playerHotkeys.begin(), end = m_playerHotkeys.end(); it != end; ++it)
 	{
-		std::map<SDL_Keycode, size_t>::iterator it = mit->second.find(key);
-		if(it != mit->second.end())
-		{
-			// Update existing
-			HotkeyUsage& usage = m_hotkeys[it->second];
-			// Free old text if any
-			if(usage.action.type == CLIENT_HOTKEY_ACTION_TEXT && usage.action.text.text)
-			{
-				delete usage.action.text.text;
-				usage.action.text.text = NULL;
-			}
-			if(text.empty())
-			{
-				usage.action.type = CLIENT_HOTKEY_ACTION_NONE;
-			}
-			else
-			{
-				usage.action.type = CLIENT_HOTKEY_ACTION_TEXT;
-				usage.action.text.sendAutomatically = sendAutomatically;
-				usage.action.text.text = new std::string(text);
-			}
-			usage.hotkey = CLIENT_HOTKEY_ACTION;
-			return;
-		}
+		if(it->keycode == key && it->modifers == mods)
+			return &(*it);
 	}
-
-	// Create new entry
-	HotkeyUsage newHotkey;
-	if(text.empty())
-	{
-		newHotkey.action.type = CLIENT_HOTKEY_ACTION_NONE;
-		newHotkey.action.text.text = NULL;
-		newHotkey.action.text.sendAutomatically = false;
-	}
-	else
-	{
-		newHotkey.action.type = CLIENT_HOTKEY_ACTION_TEXT;
-		newHotkey.action.text.sendAutomatically = sendAutomatically;
-		newHotkey.action.text.text = new std::string(text);
-	}
-	newHotkey.keycode = key;
-	newHotkey.hotkey = CLIENT_HOTKEY_ACTION;
-	newHotkey.modifers = mods;
-	newHotkey.keyid = SDL_static_cast(Uint8, CLIENT_HOTKEY_FIRST_KEY);
-	m_hotkeyFastAccess[mods][key] = m_hotkeys.size();
-	m_hotkeys.push_back(newHotkey);
+	return NULL;
 }
 
-void Engine::bindHotkeyItem(SDL_Keycode key, Uint16 mods, Uint16 itemId, Uint8 itemSubtype, Uint8 usageType)
+void Engine::setPlayerHotkeys(const std::vector<PlayerHotkey>& hotkeys)
 {
-	if(usageType < CLIENT_HOTKEY_ACTION_USEITEM || usageType > CLIENT_HOTKEY_ACTION_WITHCROSSHAIRS)
-		usageType = CLIENT_HOTKEY_ACTION_WITHCROSSHAIRS;
-
-	std::map<Uint16, std::map<SDL_Keycode, size_t>>::iterator mit = m_hotkeyFastAccess.find(mods);
-	if(mit != m_hotkeyFastAccess.end())
+	//Empty rows do nothing and keys that can't be hotkeys are dropped; one hotkey per key
+	m_playerHotkeys.clear();
+	for(std::vector<PlayerHotkey>::const_iterator it = hotkeys.begin(), end = hotkeys.end(); it != end; ++it)
 	{
-		std::map<SDL_Keycode, size_t>::iterator it = mit->second.find(key);
-		if(it != mit->second.end())
-		{
-			HotkeyUsage& usage = m_hotkeys[it->second];
-			if(usage.action.type == CLIENT_HOTKEY_ACTION_TEXT && usage.action.text.text)
-			{
-				delete usage.action.text.text;
-				usage.action.text.text = NULL;
-			}
-			if(itemId == 0)
-			{
-				usage.action.type = CLIENT_HOTKEY_ACTION_NONE;
-			}
-			else
-			{
-				usage.action.type = usageType;
-				usage.action.item.usageType = usageType;
-				usage.action.item.itemId = itemId;
-				usage.action.item.itemSubtype = itemSubtype;
-			}
-			usage.hotkey = CLIENT_HOTKEY_ACTION;
-			return;
-		}
+		if(!it->isEmpty() && UTIL_canBindHotkey(it->keycode, it->modifers) && !getPlayerHotkey(it->keycode, it->modifers))
+			m_playerHotkeys.push_back(*it);
 	}
-
-	HotkeyUsage newHotkey;
-	if(itemId == 0)
-	{
-		newHotkey.action.type = CLIENT_HOTKEY_ACTION_NONE;
-		newHotkey.action.item.usageType = CLIENT_HOTKEY_ACTION_NONE;
-		newHotkey.action.item.itemId = 0;
-		newHotkey.action.item.itemSubtype = 0;
-	}
-	else
-	{
-		newHotkey.action.type = usageType;
-		newHotkey.action.item.usageType = usageType;
-		newHotkey.action.item.itemId = itemId;
-		newHotkey.action.item.itemSubtype = itemSubtype;
-	}
-	newHotkey.keycode = key;
-	newHotkey.hotkey = CLIENT_HOTKEY_ACTION;
-	newHotkey.modifers = mods;
-	newHotkey.keyid = SDL_static_cast(Uint8, CLIENT_HOTKEY_FIRST_KEY);
-	m_hotkeyFastAccess[mods][key] = m_hotkeys.size();
-	m_hotkeys.push_back(newHotkey);
+	UTIL_sortHotkeys(m_playerHotkeys);
 }
 
-void Engine::beginHotkeyItemSelection(SDL_Keycode key, Uint16 mods)
+void Engine::runPlayerHotkey(const PlayerHotkey& hotkey)
 {
-	m_pendingHotkeyItemKey = key;
-	m_pendingHotkeyItemModifiers = mods;
-	setAction(CLIENT_ACTION_SEARCHHOTKEY);
+	if(!hotkey.text.empty())
+	{
+		if(!hotkey.sendAutomatically)
+		{
+			GUI_TextBox* chatInput = g_chat.getTextBox();
+			if(chatInput)
+				chatInput->setText(hotkey.text);
+			return;
+		}
+
+		//Said in the Default channel. The #s, #w and #y prefixes that the chat understands work here too.
+		MessageMode mode = MessageSay;
+		std::string words = hotkey.text;
+		if(words.size() > 3 && words[0] == '#')
+		{
+			char command = SDL_static_cast(char, SDL_tolower(SDL_static_cast(unsigned char, words[1])));
+			if(words[2] == ' ' && (command == 's' || command == 'w' || command == 'y'))
+			{
+				if(command == 'w')
+					mode = MessageWhisper;
+				else if(command == 'y')
+					mode = MessageYell;
+
+				words = words.substr(3);
+			}
+		}
+		g_game.sendSay(mode, 0, std::string(), words);
+		return;
+	}
+
+	if(hotkey.itemId == 0)
+		return;
+
+	Position hotkeyPosition(0xFFFF, 0, 0);
+	switch(hotkey.itemUsageType)
+	{
+		case CLIENT_HOTKEY_ACTION_USEITEM: g_game.sendUseItem(hotkeyPosition, hotkey.itemId, hotkey.itemSubtype, g_game.findEmptyContainerId()); break;
+		case CLIENT_HOTKEY_ACTION_USEONYOURSELF: g_game.sendUseOnCreature(hotkeyPosition, hotkey.itemId, hotkey.itemSubtype, g_game.getPlayerID()); break;
+		case CLIENT_HOTKEY_ACTION_USEONTARGET:
+		{
+			Uint32 attackId = g_game.getAttackID();
+			if(attackId != 0)
+				g_game.sendUseOnCreature(hotkeyPosition, hotkey.itemId, hotkey.itemSubtype, attackId);
+			else
+				g_game.processTextMessage(MessageFailure, "You must select a target first.");
+		}
+		break;
+		case CLIENT_HOTKEY_ACTION_WITHCROSSHAIRS:
+		{
+			setActionData(CLIENT_ACTION_FIRST, 0, hotkey.itemId, 0xFFFF, 0, 0, hotkey.itemSubtype);
+			setAction(CLIENT_ACTION_USEWITH);
+		}
+		break;
+		default: break;
+	}
 }
 
 void Engine::resetToDefaultHotkeys(bool wasd)

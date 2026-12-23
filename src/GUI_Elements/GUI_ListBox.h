@@ -47,6 +47,7 @@ class GUI_ListBox : public GUI_Element
 		void add(const std::string data);
 		void set(Sint32 select, const std::string data);
 		void erase(Sint32 select);
+		void clear();
 
 		void onKeyDown(SDL_Event& event);
 		void onLMouseDown(Sint32 x, Sint32 y);

@@ -87,6 +87,15 @@ void GUI_ListBox::erase(Sint32 select)
 	}
 }
 
+void GUI_ListBox::clear()
+{
+	//Empties the list without calling the event handler
+	m_listBox.clear();
+	m_select = -1;
+	m_scrollBar.setScrollSize(-m_maxDisplay);
+	m_scrollBar.setScrollPos(0);
+}
+
 void GUI_ListBox::onKeyDown(SDL_Event& event)
 {
 	switch(event.key.keysym.sym)

@@ -40,6 +40,12 @@ void UTIL_graphicsOptions();
 void UTIL_advancedGraphicsOptions();
 void UTIL_consoleOptions();
 void UTIL_hotkeyOptions();
+void UTIL_hotkeyObjectPicked(Uint16 itemId, Uint8 itemSubtype);
+bool UTIL_hotkeyKeyDown(SDL_Event& event);
+bool UTIL_hotkeyTextInput();
+bool UTIL_isTypingHotkey(SDL_Keycode key, Uint16 mods);
+bool UTIL_canBindHotkey(SDL_Keycode key, Uint16 mods);
+void UTIL_sortHotkeys(std::vector<PlayerHotkey>& hotkeys);
 
 //Help window
 void UTIL_help();
