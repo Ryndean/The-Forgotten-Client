@@ -364,7 +364,7 @@ void GUI_Console::update()
 			return 0;
 		});
 
-		if(m_sText[m_sText.length() - 1] == '\n')
+		if(m_sText.length() > 0 && m_sText[m_sText.length() - 1] == '\n')
 			m_lines.emplace_back(consoleParser.m_index, m_sText.length(), SDL_static_cast(size_t, 1), SDL_static_cast(Uint32, consoleParser.m_firstLine ? 4 : 14), consoleParser.m_red, consoleParser.m_green, consoleParser.m_blue);
 	}
 
@@ -483,7 +483,7 @@ void GUI_Console::updatePartially()
 				return 0;
 			});
 
-			if(m_sText[m_sText.length() - 1] == '\n')
+			if(m_sText.length() > 0 && m_sText[m_sText.length() - 1] == '\n')
 				m_lines.emplace_back(consoleParser.m_index, m_sText.length(), SDL_static_cast(size_t, 1), SDL_static_cast(Uint32, consoleParser.m_firstLine ? 4 : 14), consoleParser.m_red, consoleParser.m_green, consoleParser.m_blue);
 		}
 	}
