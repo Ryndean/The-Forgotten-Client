@@ -400,7 +400,18 @@ void Game::processDeath(Uint8 deathType, Uint8 penalty)
 
 void Game::processContainerOpen(Uint8 containerId, ItemUI* item, const std::string& name, Uint8 capacity, bool hasParent, bool canUseDepotSearch, bool isUnlocked, bool hasPages, Uint16 containerSize, Uint16 firstIndex, std::vector<ItemUI*>& itemVector)
 {
-	const bool refresh = (containerId < GAME_MAX_CONTAINERS && m_containerRefreshPending[containerId]);
+	if(containerId >= GAME_MAX_CONTAINERS)
+	{
+		// Servers without the fix send window 255 when an overfull locker near us loses an item
+		delete item;
+		for(std::vector<ItemUI*>::iterator it = itemVector.begin(), end = itemVector.end(); it != end; ++it)
+			delete (*it);
+
+		itemVector.clear();
+		return;
+	}
+
+	const bool refresh = m_containerRefreshPending[containerId];
 	processContainerClose(containerId);
 	m_containers[containerId] = new Container(containerId, item, name, capacity, hasParent, canUseDepotSearch, isUnlocked, hasPages, containerSize, firstIndex);
 	m_containers[containerId]->setItems(itemVector);
@@ -410,8 +421,10 @@ void Game::processContainerOpen(Uint8 containerId, ItemUI* item, const std::stri
 void Game::processContainerClose(Uint8 containerId)
 {
 	//Don't bother with ui - window will be automatically deleted or keeped(we need to maintain position if possible)
-	if(containerId < GAME_MAX_CONTAINERS)
-		m_containerRefreshPending[containerId] = false;
+	if(containerId >= GAME_MAX_CONTAINERS)
+		return;
+
+	m_containerRefreshPending[containerId] = false;
 	if(m_containers[containerId])
 	{
 		delete m_containers[containerId];
@@ -421,20 +434,26 @@ void Game::processContainerClose(Uint8 containerId)
 
 void Game::processContainerAddItem(Uint8 containerId, Uint16 slot, ItemUI* item)
 {
-	if(m_containers[containerId])
+	if(findContainer(containerId))
 		m_containers[containerId]->addItem(slot, item);
+	else
+		delete item;
 }
 
 void Game::processContainerTransformItem(Uint8 containerId, Uint16 slot, ItemUI* item)
 {
-	if(m_containers[containerId])
+	if(findContainer(containerId))
 		m_containers[containerId]->transformItem(slot, item);
+	else
+		delete item;
 }
 
 void Game::processContainerRemoveItem(Uint8 containerId, Uint16 slot, ItemUI* lastItem)
 {
-	if(m_containers[containerId])
+	if(findContainer(containerId))
 		m_containers[containerId]->removeItem(slot, lastItem);
+	else
+		delete lastItem;
 }
 
 void Game::processTransformInventoryItem(Uint8 slot, ItemUI* item)
@@ -2579,7 +2598,8 @@ Uint8 Game::findEmptyContainerId()
 
 bool Game::containerHasParent(Uint8 cid)
 {
-	if(m_containers[cid] && m_containers[cid]->hasParent())
+	Container* container = findContainer(cid);
+	if(container && container->hasParent())
 		return true;
 
 	return false;

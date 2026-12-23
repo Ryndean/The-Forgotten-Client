@@ -246,7 +246,7 @@ class Game
 		void minimapSetZoom(Sint32 zoom);
 		Sint32 minimapGetZoom();
 
-		Container* findContainer(Uint8 cid) {return m_containers[cid];}
+		Container* findContainer(Uint8 cid) {return (cid < GAME_MAX_CONTAINERS ? m_containers[cid] : NULL);}
 		Uint8 findEmptyContainerId();
 		bool containerHasParent(Uint8 cid);
 
