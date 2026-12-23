@@ -42,6 +42,8 @@
 #include "game.h"
 #include "config.h"
 #include "light.h"
+#include "recorder.h"
+#include "player.h"
 
 #include "GUI_Elements/GUI_Window.h"
 #include "GUI_Elements/GUI_Panel.h"
@@ -52,6 +54,7 @@
 #include "GUI_Elements/GUI_TextBox.h"
 #include "GUI/itemUI.h"
 #include "GUI/Chat.h"
+#include "GUI/PlaybackControls.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -68,6 +71,8 @@ extern Connection* g_connection;
 extern GUI_Log g_logger;
 extern Game g_game;
 extern Chat g_chat;
+extern Recorder g_recorder;
+extern Player g_player;
 extern LightSystem g_light;
 
 extern bool g_running;
@@ -628,6 +633,13 @@ void Engine::loadCFG()
 			playerHotkeys.push_back(hotkey);
 		}
 		setPlayerHotkeys(playerHotkeys);
+
+		data = cfg.fetchKey("RecordKey");
+		std::string::size_type bar = data.find('|');
+		if(bar != std::string::npos)
+			setRecordKey(SDL_static_cast(SDL_Keycode, SDL_strtol(data.substr(0, bar).c_str(), NULL, 10)), SDL_static_cast(Uint16, SDL_strtoul(data.substr(bar + 1).c_str(), NULL, 10)));
+		else
+			setRecordKey(m_recordKey, m_recordMods);
 	}
 	#if CLIENT_OVVERIDE_VERSION > 0
 	if(!versionConfigured)
@@ -871,6 +883,7 @@ void Engine::saveCFG()
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%d", (m_rightPanel == GUI_PANEL_MAIN ? 0 : m_rightPanel - GUI_PANEL_EXTRA_RIGHT_START + 1));
 		cfg.insertKey("RightSidebars", std::string(g_buffer, SDL_static_cast(size_t, len)));
 
+		cfg.insertKey("RecordKey", std::to_string(SDL_static_cast(Sint32, m_recordKey)) + '|' + std::to_string(SDL_static_cast(Uint32, m_recordMods)));
 		for(std::vector<PlayerHotkey>::iterator it = m_playerHotkeys.begin(), end = m_playerHotkeys.end(); it != end; ++it)
 		{
 			PlayerHotkey& hotkey = (*it);
@@ -1013,8 +1026,9 @@ void Engine::terminate()
 		m_windowCachedH = m_windowH;
 	}
 	//Closing the client while in the game: keep the open chat channels first
-	if(m_ingame)
+	if(m_ingame && !g_player.isPlaying())
 		g_chat.rememberOpenChannels();
+	g_recorder.stopRecording();
 	clearWindows();
 	clearPanels();
 	checkReleaseQueue();
@@ -1493,16 +1507,20 @@ void Engine::onKeyDown(SDL_Event& event)
 	//A hotkey the player made takes the key over from the client's own use of it. A key that types
 	//(letters and numbers, alone or with Shift or AltGr) only works while the chat is off.
 	PlayerHotkey* playerHotkey = NULL;
+	bool recordKey = false;
 	if(m_ingame && !m_showLogger && !m_actWindow)
 	{
 		SDL_Keycode key = event.key.keysym.sym;
 		Uint16 mods = event.key.keysym.mod;
 		bool altGr = (!(key & SDLK_SCANCODE_MASK) && key >= SDLK_SPACE && key != SDLK_DELETE && (mods & KMOD_CTRL) && (mods & KMOD_ALT) && (SDL_GetModState() & KMOD_RALT));
 		if(!m_chatInputEnabled || !(UTIL_isTypingHotkey(key, mods) || altGr))
+		{
 			playerHotkey = getPlayerHotkey(key, mods);
+			recordKey = (!playerHotkey && m_recordKey != SDLK_UNKNOWN && key == m_recordKey && mods == m_recordMods);
+		}
 	}
 
-	HotkeyUsage* hotkey = (playerHotkey ? NULL : getHotkey(event.key.keysym.sym, event.key.keysym.mod));
+	HotkeyUsage* hotkey = ((playerHotkey || recordKey) ? NULL : getHotkey(event.key.keysym.sym, event.key.keysym.mod));
 	auto isNumPadMovementKey = [](SDL_Keycode key) -> bool
 	{
 		switch(key)
@@ -1648,7 +1666,7 @@ void Engine::onKeyDown(SDL_Event& event)
 			//While walking, Ctrl with a walking key turns, and Ctrl with a diagonal key does nothing unless
 			//the player made a hotkey of it: their usual functions (Skills window, logout, close channel)
 			//are too easy to hit by accident here
-			if(!playerHotkey && !m_chatInputEnabled && event.key.keysym.mod == KMOD_CTRL)
+			if(!playerHotkey && !recordKey && !m_chatInputEnabled && event.key.keysym.mod == KMOD_CTRL)
 			{
 				switch(event.key.keysym.sym)
 				{
@@ -1667,6 +1685,14 @@ void Engine::onKeyDown(SDL_Event& event)
 			m_dropHotkeyText = true;
 			if(event.key.repeat == 0)
 				runPlayerHotkey(*playerHotkey);
+			return;
+		}
+
+		if(recordKey)
+		{
+			m_dropHotkeyText = true;
+			if(event.key.repeat == 0)
+				toggleRecording();
 			return;
 		}
 
@@ -1982,6 +2008,25 @@ void Engine::onKeyDown(SDL_Event& event)
 			return;
 		}
 	}
+}
+
+void Engine::toggleRecording()
+{
+	//Start and stop are noted in the Default channel only; the red REC in the game window shows it runs
+	std::string message;
+	if(g_player.isPlaying())
+		message = "This is already a recording.";
+	else if(g_recorder.isRecording())
+	{
+		g_recorder.stopRecording();
+		message = "Recording saved. Watch it with Watch Recording on the title screen.";
+	}
+	else if(g_recorder.startRecording(getCharacterName(), getCharacterWorldName()))
+		message = "Recording started. Press " + UTIL_getHotkeyName(m_recordKey, m_recordMods) + " again to stop.";
+	else
+		message = "The recording could not be started.";
+
+	g_chat.addChannelMessage(CHANNEL_ID_DEFAULT, MessageStatus, 0, std::string(), 0, message, time(NULL));
 }
 
 void Engine::onKeyUp(SDL_Event& event)
@@ -3299,6 +3344,19 @@ void Engine::setPlayerHotkeys(const std::vector<PlayerHotkey>& hotkeys)
 	UTIL_sortHotkeys(m_playerHotkeys);
 }
 
+void Engine::setRecordKey(SDL_Keycode key, Uint16 mods)
+{
+	//No key if it can't be used or one of the player's hotkeys already has it (the hotkey wins)
+	if(!UTIL_canBindHotkey(key, mods) || getPlayerHotkey(key, mods))
+	{
+		m_recordKey = SDLK_UNKNOWN;
+		m_recordMods = KMOD_NONE;
+		return;
+	}
+	m_recordKey = key;
+	m_recordMods = mods;
+}
+
 void Engine::runPlayerHotkey(const PlayerHotkey& hotkey)
 {
 	if(!hotkey.text.empty())
@@ -3606,6 +3664,8 @@ void Engine::updateTextInput()
 void Engine::update()
 {
 	updateTextInput();
+	g_player.update();
+	UTIL_updatePlaybackControls();
 	if(m_ingame)
 	{
 		g_map.update();
@@ -3684,6 +3744,9 @@ void Engine::redraw()
 
 		if(m_topPanel)
 			m_topPanel->render();
+
+		if(g_recorder.isRecording())
+			drawFont(CLIENT_FONT_OUTLINED, m_gameWindowRect.x1 + 5, m_gameWindowRect.y1 + 5, "REC", 255, 60, 60, CLIENT_FONT_ALIGN_LEFT);
 	}
 	else
 	{
@@ -5192,8 +5255,10 @@ void Engine::processGameStart()
 
 void Engine::processGameEnd()
 {
-	if(m_ingame)
+	//The channels of a recording being watched aren't the player's own
+	if(m_ingame && !g_player.isPlaying())
 		g_chat.rememberOpenChannels();
+	g_recorder.stopRecording();
 	m_ingame = false;
 	g_ping = 0;
 

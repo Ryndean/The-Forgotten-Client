@@ -37,7 +37,13 @@ class GUI_Grouper : public GUI_Element
 		GUI_Grouper(GUI_Grouper&&) = delete;
 		GUI_Grouper& operator=(GUI_Grouper&&) = delete;
 
+		//Fills the inside like a list box (64, 64, 64); without it only the sunken frame is drawn
+		void setFill(bool fill) {m_fill = fill;}
+
 		void render();
+
+	protected:
+		bool m_fill = false;
 };
 
 #endif /* __FILE_GUI_GROUPER_h_ */

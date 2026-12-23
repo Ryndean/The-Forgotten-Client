@@ -46,6 +46,8 @@
     <ClCompile Include="..\..\GUI\Health.cpp" />
     <ClCompile Include="..\..\GUI\Help.cpp" />
     <ClCompile Include="..\..\GUI\Hotkeys.cpp" />
+    <ClCompile Include="..\..\GUI\PlaybackControls.cpp" />
+    <ClCompile Include="..\..\GUI\WatchRecording.cpp" />
     <ClCompile Include="..\..\GUI\IgnoreList.cpp" />
     <ClCompile Include="..\..\GUI\Info.cpp" />
     <ClCompile Include="..\..\GUI\Inventory.cpp" />
@@ -110,6 +112,8 @@
     <ClCompile Include="..\..\outputMessage.cpp" />
     <ClCompile Include="..\..\protocol.cpp" />
     <ClCompile Include="..\..\protocolfeatures.cpp" />
+    <ClCompile Include="..\..\player.cpp" />
+    <ClCompile Include="..\..\recorder.cpp" />
     <ClCompile Include="..\..\protocolgame.cpp" />
     <ClCompile Include="..\..\protocollogin.cpp" />
     <ClCompile Include="..\..\protocolloginHttp.cpp" />
@@ -212,6 +216,9 @@
     <ClInclude Include="..\..\position.h" />
     <ClInclude Include="..\..\protocol.h" />
     <ClInclude Include="..\..\protocolfeatures.h" />
+    <ClInclude Include="..\..\GUI\PlaybackControls.h" />
+    <ClInclude Include="..\..\player.h" />
+    <ClInclude Include="..\..\recorder.h" />
     <ClInclude Include="..\..\protocolgame.h" />
     <ClInclude Include="..\..\protocollogin.h" />
     <ClInclude Include="..\..\protocolloginHttp.h" />

@@ -6218,6 +6218,23 @@ void ProtocolGame::onConnectionError(ConnectionError error)
 		m_lastError = error;
 }
 
+void ProtocolGame::feedRecordedMessage(const Uint8* data, Uint16 length)
+{
+	InputMessage msg;
+	UTIL_FastCopy(msg.getBuffer(), data, SDL_static_cast(size_t, length));
+	msg.setReadPos(0);
+	msg.setMessageSize(length);
+
+	//A recorded entry is exactly one message. Only one is read, so if this client reads a message a byte
+	//shorter than the one that recorded it, the rest isn't taken for a new message and the next is fine.
+	if(!msg.eof())
+	{
+		g_game.beginServerUpdate();
+		parseMessage(msg);
+		g_game.endServerUpdate();
+	}
+}
+
 void ProtocolGame::onDisconnect()
 {
 	if(m_gameInitialized)

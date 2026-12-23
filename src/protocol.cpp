@@ -21,9 +21,11 @@
 
 #include "protocol.h"
 #include "rsa.h"
+#include "recorder.h"
 #include "game.h"
 
 RSA g_rsa;
+extern Recorder g_recorder;
 
 extern Connection* g_connection;
 extern Game g_game;
@@ -139,7 +141,13 @@ bool Protocol::onRecv(InputMessage& msg)
 	// Movement prediction waits until the whole packet is applied (see Game::checkLocalCreatureMovement())
 	g_game.beginServerUpdate();
 	while(!msg.eof())
+	{
+		//Each message is recorded on its own, after it has been read: its length is known then
+		Uint32 startPos = msg.getReadPos();
 		parseMessage(msg);
+		if(g_recorder.isRecording() && msg.getReadPos() > startPos)
+			g_recorder.recordMessage(msg.getBuffer() + startPos, SDL_static_cast(Uint16, msg.getReadPos() - startPos));
+	}
 	g_game.endServerUpdate();
 
 	return true;

@@ -29,6 +29,10 @@ void UTIL_createMainWindow();
 
 //Enter Game window
 void UTIL_createEnterGame();
+bool UTIL_ensureGameAssetsLoaded();
+
+//Watch Recording window
+void UTIL_watchRecording();
 
 //Protocol Options window
 void UTIL_protocolOptions();
@@ -43,6 +47,7 @@ void UTIL_hotkeyOptions();
 void UTIL_hotkeyObjectPicked(Uint16 itemId, Uint8 itemSubtype);
 bool UTIL_hotkeyKeyDown(SDL_Event& event);
 bool UTIL_hotkeyTextInput();
+std::string UTIL_getHotkeyName(SDL_Keycode key, Uint16 mods);
 bool UTIL_isTypingHotkey(SDL_Keycode key, Uint16 mods);
 bool UTIL_canBindHotkey(SDL_Keycode key, Uint16 mods);
 void UTIL_sortHotkeys(std::vector<PlayerHotkey>& hotkeys);

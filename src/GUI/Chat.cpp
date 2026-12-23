@@ -31,10 +31,12 @@
 #include "../GUI_Elements/GUI_ContextMenu.h"
 #include "../creature.h"
 #include "../engine.h"
+#include "../player.h"
 #include "../game.h"
 
 Chat g_chat;
 extern Engine g_engine;
+extern Player g_player;
 extern Game g_game;
 extern Uint32 g_frameTime;
 extern Sint32 g_actualCursor;
@@ -2001,6 +2003,9 @@ void Chat::rejoinOpenChannels()
 	// confirm (a guild channel without a guild any more) is taken away again, see checkRejoins().
 	m_rejoinPending.clear();
 	m_rejoinTime = SDL_GetTicks();
+	if(g_player.isPlaying())
+		return;//watching a recording: these aren't its channels, and there is no server to ask
+
 	const std::vector<std::pair<Uint16, std::string>>& openChannels = g_engine.getOpenChannels();
 	for(std::vector<std::pair<Uint16, std::string>>::const_iterator it = openChannels.begin(), end = openChannels.end(); it != end; ++it)
 	{

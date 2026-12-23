@@ -157,6 +157,11 @@ class Engine
 		const std::vector<PlayerHotkey>& getPlayerHotkeys() {return m_playerHotkeys;}
 		void setPlayerHotkeys(const std::vector<PlayerHotkey>& hotkeys);
 		void runPlayerHotkey(const PlayerHotkey& hotkey);
+
+		void toggleRecording();
+		SDL_Keycode getRecordKey() {return m_recordKey;}
+		Uint16 getRecordMods() {return m_recordMods;}
+		void setRecordKey(SDL_Keycode key, Uint16 mods);
 		void resetToDefaultHotkeys(bool wasd);
 
 		Sint32 calculateMainHeight();
@@ -436,6 +441,8 @@ class Engine
 		std::vector<HotkeyUsage> m_hotkeys;
 		bool m_dropHotkeyText = false;
 		std::vector<PlayerHotkey> m_playerHotkeys;
+		SDL_Keycode m_recordKey = SDLK_F9;//starts and stops a recording; SDLK_UNKNOWN = no key
+		Uint16 m_recordMods = KMOD_CTRL;
 
 		iRect m_gameBackgroundRect;
 		iRect m_gameWindowRect;

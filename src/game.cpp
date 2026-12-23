@@ -21,6 +21,7 @@
 
 #include "game.h"
 #include "engine.h"
+#include "player.h"
 #include "map.h"
 #include "tile.h"
 #include "creature.h"
@@ -39,6 +40,7 @@ extern Chat g_chat;
 extern Engine g_engine;
 extern Automap g_automap;
 extern Connection* g_connection;
+extern Player g_player;
 extern Uint32 g_frameTime;
 extern Uint32 g_frameDiff;
 
@@ -1028,6 +1030,13 @@ void Game::sendEnterGame()
 
 void Game::sendLogout()
 {
+	if(g_player.isPlaying())
+	{
+		//Logging out of a recording ends it
+		g_player.requestStop();
+		return;
+	}
+
 	if(g_engine.isIngame())
 	{
 		ProtocolGame* game = GET_SAFE_PROTOCOLGAME;

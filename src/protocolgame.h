@@ -716,6 +716,10 @@ class ProtocolGame : public Protocol
 		bool canPerformAction() {return true;}
 
 		virtual void parseMessage(InputMessage& msg);
+
+		//Playback of a recording (see Player)
+		void feedRecordedMessage(const Uint8* data, Uint16 length);
+		void markGameInitialized() {m_gameInitialized = true;}
 		virtual void onConnect();
 		virtual void onConnectionError(ConnectionError error);
 		virtual void onDisconnect();

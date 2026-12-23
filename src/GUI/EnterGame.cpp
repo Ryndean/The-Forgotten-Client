@@ -258,6 +258,89 @@ static void fillEnterGameCredentials(GUI_Window* window, Sint32 index)
 		passwordBox->setText(g_savedAccounts[SDL_static_cast(size_t, index)].password);
 }
 
+bool UTIL_ensureGameAssetsLoaded()
+{
+	//Sets the protocol features of the chosen server and loads the sprite and item files, if they aren't yet
+	const Uint32 currentFileVersion = getProtocolFeatureManager().getCurrentFileVersion();
+	getProtocolFeatureManager().applyForServer(g_clientVersion, (currentFileVersion != 0 ? currentFileVersion : g_clientVersion), g_engine.getClientHost(), g_engine.getClientPort());
+	if(!g_spriteManager.isSprLoaded())
+	{
+		if(g_game.hasGameFeature(GAME_FEATURE_NEWFILES_STRUCTURE))
+		{
+			#if CLIENT_OVVERIDE_VERSION > 0
+			SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, CLIENT_ASSET_CATALOG);
+			#else
+			SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%u%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, g_clientVersion, PATH_PLATFORM_SLASH, CLIENT_ASSET_CATALOG);
+			#endif
+			g_sprPath = std::string(g_buffer);
+			if(!g_spriteManager.loadCatalog(g_sprPath.c_str()))
+			{
+				SDL_snprintf(g_buffer, sizeof(g_buffer), "Cannot open file '%s'.\n\nPlease re-install the program.", g_sprPath.c_str());
+				UTIL_messageBox("The Forgotten Client - Error", g_buffer);
+				return false;
+			}
+		}
+		else
+		{
+			#if CLIENT_OVVERIDE_VERSION > 0
+			SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, CLIENT_ASSET_SPR);
+			#else
+			SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%u%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, g_clientVersion, PATH_PLATFORM_SLASH, CLIENT_ASSET_SPR);
+			#endif
+			g_sprPath = std::string(g_buffer);
+			if(!g_spriteManager.loadSprites(g_sprPath.c_str()))
+			{
+				SDL_snprintf(g_buffer, sizeof(g_buffer), "Cannot open file '%s'.\n\nPlease re-install the program.", g_sprPath.c_str());
+				UTIL_messageBox("The Forgotten Client - Error", g_buffer);
+				return false;
+			}
+		}
+		g_engine.getRender()->spriteManagerReset();
+	}
+	if(!g_thingManager.isDatLoaded())
+	{
+		#if CLIENT_OVVERIDE_VERSION > 0
+		Uint32 oldClient = g_clientVersion;
+		g_clientVersion = getProtocolFeatureManager().getCurrentFileVersion();
+		#endif
+		if(g_game.hasGameFeature(GAME_FEATURE_NEWFILES_STRUCTURE))
+		{
+			//We should have appearance file name inside g_datPath from parsing catalog in spritemanager
+			#if CLIENT_OVVERIDE_VERSION > 0
+			SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, g_datPath.c_str());
+			#else
+			SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%u%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, g_clientVersion, PATH_PLATFORM_SLASH, g_datPath.c_str());
+			#endif
+			g_datPath = std::string(g_buffer);
+			if(!g_thingManager.loadAppearances(g_datPath.c_str()))
+			{
+				SDL_snprintf(g_buffer, sizeof(g_buffer), "Cannot open file '%s'.\n\nPlease re-install the program.", g_datPath.c_str());
+				UTIL_messageBox("The Forgotten Client - Error", g_buffer);
+				return false;
+			}
+		}
+		else
+		{
+			#if CLIENT_OVVERIDE_VERSION > 0
+			SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, CLIENT_ASSET_DAT);
+			#else
+			SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%u%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, g_clientVersion, PATH_PLATFORM_SLASH, CLIENT_ASSET_DAT);
+			#endif
+			g_datPath = std::string(g_buffer);
+			if(!g_thingManager.loadDat(g_datPath.c_str()))
+			{
+				SDL_snprintf(g_buffer, sizeof(g_buffer), "Cannot open file '%s'.\n\nPlease re-install the program.", g_datPath.c_str());
+				UTIL_messageBox("The Forgotten Client - Error", g_buffer);
+				return false;
+			}
+		}
+		#if CLIENT_OVVERIDE_VERSION > 0
+		g_clientVersion = oldClient;
+		#endif
+	}
+	return true;
+}
+
 void enterGame_Events(Uint32 event, Sint32)
 {
 	switch(event)
@@ -289,83 +372,8 @@ void enterGame_Events(Uint32 event, Sint32)
 					saveAccount = pCheckBox->isChecked();
 
 				g_engine.removeWindow(pWindow);
-				const Uint32 currentFileVersion = getProtocolFeatureManager().getCurrentFileVersion();
-				getProtocolFeatureManager().applyForServer(g_clientVersion, (currentFileVersion != 0 ? currentFileVersion : g_clientVersion), g_engine.getClientHost(), g_engine.getClientPort());
-				if(!g_spriteManager.isSprLoaded())
-				{
-					if(g_game.hasGameFeature(GAME_FEATURE_NEWFILES_STRUCTURE))
-					{
-						#if CLIENT_OVVERIDE_VERSION > 0
-						SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, CLIENT_ASSET_CATALOG);
-						#else
-						SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%u%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, g_clientVersion, PATH_PLATFORM_SLASH, CLIENT_ASSET_CATALOG);
-						#endif
-						g_sprPath = std::string(g_buffer);
-						if(!g_spriteManager.loadCatalog(g_sprPath.c_str()))
-						{
-							SDL_snprintf(g_buffer, sizeof(g_buffer), "Cannot open file '%s'.\n\nPlease re-install the program.", g_sprPath.c_str());
-							UTIL_messageBox("The Forgotten Client - Error", g_buffer);
-							return;
-						}
-					}
-					else
-					{
-						#if CLIENT_OVVERIDE_VERSION > 0
-						SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, CLIENT_ASSET_SPR);
-						#else
-						SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%u%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, g_clientVersion, PATH_PLATFORM_SLASH, CLIENT_ASSET_SPR);
-						#endif
-						g_sprPath = std::string(g_buffer);
-						if(!g_spriteManager.loadSprites(g_sprPath.c_str()))
-						{
-							SDL_snprintf(g_buffer, sizeof(g_buffer), "Cannot open file '%s'.\n\nPlease re-install the program.", g_sprPath.c_str());
-							UTIL_messageBox("The Forgotten Client - Error", g_buffer);
-							return;
-						}
-					}
-					g_engine.getRender()->spriteManagerReset();
-				}
-				if(!g_thingManager.isDatLoaded())
-				{
-					#if CLIENT_OVVERIDE_VERSION > 0
-					Uint32 oldClient = g_clientVersion;
-					g_clientVersion = getProtocolFeatureManager().getCurrentFileVersion();
-					#endif
-					if(g_game.hasGameFeature(GAME_FEATURE_NEWFILES_STRUCTURE))
-					{
-						//We should have appearance file name inside g_datPath from parsing catalog in spritemanager
-						#if CLIENT_OVVERIDE_VERSION > 0
-						SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, g_datPath.c_str());
-						#else
-						SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%u%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, g_clientVersion, PATH_PLATFORM_SLASH, g_datPath.c_str());
-						#endif
-						g_datPath = std::string(g_buffer);
-						if(!g_thingManager.loadAppearances(g_datPath.c_str()))
-						{
-							SDL_snprintf(g_buffer, sizeof(g_buffer), "Cannot open file '%s'.\n\nPlease re-install the program.", g_datPath.c_str());
-							UTIL_messageBox("The Forgotten Client - Error", g_buffer);
-							return;
-						}
-					}
-					else
-					{
-						#if CLIENT_OVVERIDE_VERSION > 0
-						SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, CLIENT_ASSET_DAT);
-						#else
-						SDL_snprintf(g_buffer, sizeof(g_buffer), "%s%s%c%u%c%s", g_basePath.c_str(), ASSETS_CATALOG, PATH_PLATFORM_SLASH, g_clientVersion, PATH_PLATFORM_SLASH, CLIENT_ASSET_DAT);
-						#endif
-						g_datPath = std::string(g_buffer);
-						if(!g_thingManager.loadDat(g_datPath.c_str()))
-						{
-							SDL_snprintf(g_buffer, sizeof(g_buffer), "Cannot open file '%s'.\n\nPlease re-install the program.", g_datPath.c_str());
-							UTIL_messageBox("The Forgotten Client - Error", g_buffer);
-							return;
-						}
-					}
-					#if CLIENT_OVVERIDE_VERSION > 0
-					g_clientVersion = oldClient;
-					#endif
-				}
+				if(!UTIL_ensureGameAssetsLoaded())
+					return;
 
 				g_engine.setAccountName(accountName);
 				g_engine.setAccountPassword(accountPassword);

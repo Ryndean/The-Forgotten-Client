@@ -28,14 +28,15 @@
 #include "../GUI_Elements/GUI_ListBox.h"
 #include "../GUI_Elements/GUI_Label.h"
 #include "../GUI_Elements/GUI_TextBox.h"
+#include "../GUI_Elements/GUI_Grouper.h"
 #include "itemUI.h"
 
 //The player's own hotkeys: any key, alone or with Shift, Ctrl or Alt, says a text, puts it in the chat
 //line or uses an object. Every row has its own key; New adds a row, Change key gives the selected row
-//another key.
+//another key. Below them, apart from the list, the key that starts and stops the CAM recorder.
 #define HOTKEYS_TITLE "Hotkey Options"
 #define HOTKEYS_WIDTH 285
-#define HOTKEYS_HEIGHT 412
+#define HOTKEYS_HEIGHT 476
 #define HOTKEYS_CANCEL_EVENTID 1000
 #define HOTKEYS_OK_EVENTID 1001
 
@@ -112,17 +113,41 @@
 #define HOTKEYS_USE_TARGET_EVENTID 1013
 #define HOTKEYS_CROSSHAIRS_EVENTID 1014
 
+//CAM recorder key: title, the key in a sunken box like the list's, Change key button and info line
+#define HOTKEYS_RECORD_SEPARATOR_Y 368
+#define HOTKEYS_RECORD_TITLE_X 18
+#define HOTKEYS_RECORD_TITLE_Y 376
+#define HOTKEYS_RECORD_TITLE_TEXT "CAM recorder start/stop key:"
+#define HOTKEYS_RECORD_BUTTON_TEXT "Change key"
+#define HOTKEYS_RECORD_BUTTON_W GUI_UI_BUTTON_86PX_GRAY_UP_W
+#define HOTKEYS_RECORD_BUTTON_X (HOTKEYS_WIDTH - 18 - HOTKEYS_RECORD_BUTTON_W)
+#define HOTKEYS_RECORD_BUTTON_Y 389
+#define HOTKEYS_RECORD_BOX_X 18
+#define HOTKEYS_RECORD_BOX_Y HOTKEYS_RECORD_BUTTON_Y
+#define HOTKEYS_RECORD_BOX_W (HOTKEYS_RECORD_BUTTON_X - 4 - HOTKEYS_RECORD_BOX_X)
+#define HOTKEYS_RECORD_BOX_H 20
+#define HOTKEYS_RECORD_KEY_X (HOTKEYS_RECORD_BOX_X + 4)
+#define HOTKEYS_RECORD_KEY_Y (HOTKEYS_RECORD_BOX_Y + 4)
+#define HOTKEYS_RECORD_KEY_EVENTID 1015
+#define HOTKEYS_RECORD_BUTTON_EVENTID 1016
+#define HOTKEYS_RECORD_INFO_X 18
+#define HOTKEYS_RECORD_INFO_Y 412
+#define HOTKEYS_RECORD_INFO_EVENTID 1017
+
 extern Engine g_engine;
 
 enum HotkeyCapture
 {
 	HOTKEY_CAPTURE_NONE,
 	HOTKEY_CAPTURE_NEW,
-	HOTKEY_CAPTURE_CHANGE
+	HOTKEY_CAPTURE_CHANGE,
+	HOTKEY_CAPTURE_RECORD
 };
 
 //The window edits a copy; Ok gives it to the engine, Cancel throws it away
 static std::vector<PlayerHotkey> s_editHotkeys;
+static SDL_Keycode s_recordKey = SDLK_UNKNOWN;
+static Uint16 s_recordMods = KMOD_NONE;
 static Sint32 s_currentRow = -1;
 static HotkeyCapture s_capture = HOTKEY_CAPTURE_NONE;
 static bool s_swallowText = false;
@@ -291,6 +316,11 @@ static std::string getKeyName(SDL_Keycode key, Uint16 mods)
 			name += "Key " + std::to_string(SDL_static_cast(Sint32, key));
 	}
 	return name;
+}
+
+std::string UTIL_getHotkeyName(SDL_Keycode key, Uint16 mods)
+{
+	return getKeyName(key, mods);
 }
 
 static const char* getClientKeyUse(ClientHotkeys hotkey)
@@ -467,7 +497,7 @@ static void addDefaultRows()
 {
 	for(SDL_Keycode key = SDLK_F1; key <= SDLK_F12; ++key)
 	{
-		if(findRow(key, KMOD_NONE) >= 0)
+		if(findRow(key, KMOD_NONE) >= 0 || (key == s_recordKey && s_recordMods == KMOD_NONE))
 			continue;
 
 		PlayerHotkey defaultRow;
@@ -490,6 +520,8 @@ struct HotkeyControls
 	GUI_CheckBox* check;
 	GUI_Label* info;
 	GUI_HotkeyItemBox* object;
+	GUI_Label* recordKey;
+	GUI_Label* recordInfo;
 };
 
 static bool getHotkeyControls(GUI_Window* pWindow, HotkeyControls& controls)
@@ -499,7 +531,9 @@ static bool getHotkeyControls(GUI_Window* pWindow, HotkeyControls& controls)
 	controls.check = SDL_static_cast(GUI_CheckBox*, pWindow->getChild(HOTKEYS_SEND_AUTO_EVENTID));
 	controls.info = SDL_static_cast(GUI_Label*, pWindow->getChild(HOTKEYS_INFO_EVENTID));
 	controls.object = SDL_static_cast(GUI_HotkeyItemBox*, pWindow->getChild(HOTKEYS_OBJECT_BOX_EVENTID));
-	return (controls.list && controls.text && controls.check && controls.info && controls.object);
+	controls.recordKey = SDL_static_cast(GUI_Label*, pWindow->getChild(HOTKEYS_RECORD_KEY_EVENTID));
+	controls.recordInfo = SDL_static_cast(GUI_Label*, pWindow->getChild(HOTKEYS_RECORD_INFO_EVENTID));
+	return (controls.list && controls.text && controls.check && controls.info && controls.object && controls.recordKey && controls.recordInfo);
 }
 
 static GUI_Window* getHotkeyWindow()
@@ -548,10 +582,24 @@ static void rebuildList(GUI_Window* pWindow, HotkeyControls& controls, Sint32 se
 	showCurrentRow(pWindow, controls);
 }
 
+static std::string getRecordKeyName()
+{
+	return (s_recordKey == SDLK_UNKNOWN ? std::string("No key") : getKeyName(s_recordKey, s_recordMods));
+}
+
+static void showRecordKey(HotkeyControls& controls)
+{
+	controls.recordKey->setName(getRecordKeyName());
+	controls.recordInfo->setName(s_recordKey == SDLK_UNKNOWN ? std::string() : describeKey(s_recordKey, s_recordMods));
+}
+
 static void startCapture(HotkeyControls& controls, HotkeyCapture capture)
 {
 	s_capture = capture;
-	controls.info->setName("Press the new key (Esc cancels)");
+	if(capture == HOTKEY_CAPTURE_RECORD)
+		controls.recordInfo->setName("Press the new key (Esc cancels)");
+	else
+		controls.info->setName("Press the new key (Esc cancels)");
 }
 
 //Cancels a key capture that is waiting, putting back the line it changed
@@ -559,7 +607,9 @@ static void cancelCapture(GUI_Window* pWindow, HotkeyControls& controls)
 {
 	HotkeyCapture capture = s_capture;
 	s_capture = HOTKEY_CAPTURE_NONE;
-	if(capture != HOTKEY_CAPTURE_NONE)
+	if(capture == HOTKEY_CAPTURE_RECORD)
+		showRecordKey(controls);
+	else if(capture != HOTKEY_CAPTURE_NONE)
 		showCurrentRow(pWindow, controls);
 }
 
@@ -594,14 +644,42 @@ bool UTIL_hotkeyKeyDown(SDL_Event& event)
 
 	//The key may also type a letter; that text must not end up in the text box
 	s_swallowText = true;
+	GUI_Label* message = (capture == HOTKEY_CAPTURE_RECORD ? controls.recordInfo : controls.info);
 	if(!UTIL_canBindHotkey(key, mods))
 	{
-		controls.info->setName("That key can't be a hotkey");
+		message->setName("That key can't be a hotkey");
 		return true;
 	}
 
 	Sint32 row = findRow(key, mods);
 	bool emptyRow = (row >= 0 && s_editHotkeys[row].isEmpty());
+	if(capture == HOTKEY_CAPTURE_RECORD)
+	{
+		if(row >= 0 && !emptyRow)
+		{
+			message->setName(getKeyName(key, mods) + " is already a hotkey");
+			return true;
+		}
+
+		s_recordKey = key;
+		s_recordMods = mods;
+		if(emptyRow)
+		{
+			//The empty row on that key gives way to the recorder
+			Sint32 select = (s_currentRow == row ? -1 : (s_currentRow > row ? s_currentRow - 1 : s_currentRow));
+			s_editHotkeys.erase(s_editHotkeys.begin() + row);
+			rebuildList(pWindow, controls, select);
+		}
+		showRecordKey(controls);
+		return true;
+	}
+
+	if(key == s_recordKey && mods == s_recordMods)
+	{
+		message->setName(getKeyName(key, mods) + " starts recordings");
+		return true;
+	}
+
 	if(capture == HOTKEY_CAPTURE_NEW && emptyRow)
 	{
 		//The key already has an empty row, such as F1 to F12: use that one
@@ -685,6 +763,7 @@ void hotkey_Events(Uint32 event, Sint32)
 
 			//A row without a text or an object does nothing, so it isn't kept
 			g_engine.setPlayerHotkeys(s_editHotkeys);
+			g_engine.setRecordKey(s_recordKey, s_recordMods);
 			g_engine.saveCFG();//at once, so a crash or a hard close does not lose them
 			g_engine.removeWindow(pWindow);
 		}
@@ -734,6 +813,11 @@ void hotkey_Events(Uint32 event, Sint32)
 		case HOTKEYS_NEW_BUTTON_EVENTID:
 			cancelCapture(pWindow, controls);
 			startCapture(controls, HOTKEY_CAPTURE_NEW);
+			break;
+
+		case HOTKEYS_RECORD_BUTTON_EVENTID:
+			cancelCapture(pWindow, controls);
+			startCapture(controls, HOTKEY_CAPTURE_RECORD);
 			break;
 
 		case HOTKEYS_REMOVE_BUTTON_EVENTID:
@@ -898,7 +982,29 @@ static GUI_Window* openHotkeyWindow()
 	addObjectButton(newWindow, HOTKEYS_OBJECT_USEBUTTON_X, 1, "Use on target", HOTKEYS_USE_TARGET_EVENTID);
 	addObjectButton(newWindow, HOTKEYS_OBJECT_USEBUTTON_X, 2, "With crosshairs", HOTKEYS_CROSSHAIRS_EVENTID);
 
-	GUI_Separator* newSeparator = new GUI_Separator(iRect(13, HOTKEYS_HEIGHT - 40, HOTKEYS_WIDTH - 26, 2));
+	//CAM recorder key, kept apart from the hotkey list
+	GUI_Separator* newSeparator = new GUI_Separator(iRect(13, HOTKEYS_RECORD_SEPARATOR_Y, HOTKEYS_WIDTH - 26, 2));
+	newWindow->addChild(newSeparator);
+
+	newLabel = new GUI_Label(iRect(HOTKEYS_RECORD_TITLE_X, HOTKEYS_RECORD_TITLE_Y, 0, 0), HOTKEYS_RECORD_TITLE_TEXT);
+	newWindow->addChild(newLabel);
+
+	GUI_Grouper* newRecordBox = new GUI_Grouper(iRect(HOTKEYS_RECORD_BOX_X, HOTKEYS_RECORD_BOX_Y, HOTKEYS_RECORD_BOX_W, HOTKEYS_RECORD_BOX_H));
+	newRecordBox->setFill(true);
+	newWindow->addChild(newRecordBox);
+
+	newLabel = new GUI_Label(iRect(HOTKEYS_RECORD_KEY_X, HOTKEYS_RECORD_KEY_Y, 0, 0), getRecordKeyName(), HOTKEYS_RECORD_KEY_EVENTID, 255, 255, 255);
+	newWindow->addChild(newLabel);
+
+	newButton = new GUI_Button(iRect(HOTKEYS_RECORD_BUTTON_X, HOTKEYS_RECORD_BUTTON_Y, HOTKEYS_RECORD_BUTTON_W, GUI_UI_BUTTON_86PX_GRAY_UP_H), HOTKEYS_RECORD_BUTTON_TEXT, HOTKEYS_RECORD_BUTTON_EVENTID);
+	newButton->setButtonEventCallback(&hotkey_Events, HOTKEYS_RECORD_BUTTON_EVENTID);
+	newButton->startEvents();
+	newWindow->addChild(newButton);
+
+	newLabel = new GUI_Label(iRect(HOTKEYS_RECORD_INFO_X, HOTKEYS_RECORD_INFO_Y, 0, 0), (s_recordKey == SDLK_UNKNOWN ? std::string() : describeKey(s_recordKey, s_recordMods)), HOTKEYS_RECORD_INFO_EVENTID);
+	newWindow->addChild(newLabel);
+
+	newSeparator = new GUI_Separator(iRect(13, HOTKEYS_HEIGHT - 40, HOTKEYS_WIDTH - 26, 2));
 	newWindow->addChild(newSeparator);
 
 	newButton = new GUI_Button(iRect(HOTKEYS_WIDTH - 56, HOTKEYS_HEIGHT - 30, GUI_UI_BUTTON_43PX_GRAY_UP_W, GUI_UI_BUTTON_43PX_GRAY_UP_H), "Cancel", CLIENT_GUI_ESCAPE_TRIGGER);
@@ -918,6 +1024,8 @@ static GUI_Window* openHotkeyWindow()
 void UTIL_hotkeyOptions()
 {
 	s_editHotkeys = g_engine.getPlayerHotkeys();
+	s_recordKey = g_engine.getRecordKey();
+	s_recordMods = g_engine.getRecordMods();
 	addDefaultRows();
 	openHotkeyWindow();
 }

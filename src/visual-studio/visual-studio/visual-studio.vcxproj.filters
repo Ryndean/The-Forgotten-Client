@@ -75,6 +75,12 @@
     <ClCompile Include="..\..\protocolfeatures.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\player.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\recorder.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\protocollogin.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -294,6 +300,12 @@
     <ClCompile Include="..\..\GUI\Hotkeys.cpp">
       <Filter>Source Files\TODO</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\GUI\PlaybackControls.cpp">
+      <Filter>Source Files\TODO</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\GUI\WatchRecording.cpp">
+      <Filter>Source Files\TODO</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\GUI\Outfits.cpp">
       <Filter>Source Files\TODO</Filter>
     </ClCompile>
@@ -420,6 +432,15 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\protocolfeatures.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\GUI\PlaybackControls.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\player.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\recorder.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\protocollogin.h">
