@@ -333,6 +333,8 @@ void Engine::loadCFG()
 		if(!data.empty())
 			m_wasdWalking = (data == "yes" ? true : false);
 		setChatInputEnabled(!m_wasdWalking);
+		data = cfg.fetchKey("WasdToggleKey");
+		m_wasdToggleKey = (data == "tab" ? WASD_TOGGLE_TAB : (data == "esc" ? WASD_TOGGLE_ESCAPE : WASD_TOGGLE_ENTER));
 		data = cfg.fetchKey("SmartWalking");
 		if(!data.empty())
 			m_smartWalking = (data == "yes" ? true : false);
@@ -698,6 +700,7 @@ void Engine::saveCFG()
 			cfg.insertKey("OpenChannel", std::to_string(SDL_static_cast(Uint32, it->first)) + "|" + it->second);
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%s", (m_wasdWalking ? "yes" : "no"));
 		cfg.insertKey("WasdWalking", std::string(g_buffer, SDL_static_cast(size_t, len)));
+		cfg.insertKey("WasdToggleKey", (m_wasdToggleKey == WASD_TOGGLE_TAB ? "tab" : (m_wasdToggleKey == WASD_TOGGLE_ESCAPE ? "esc" : "enter")));
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%s", (m_smartWalking ? "yes" : "no"));
 		cfg.insertKey("SmartWalking", std::string(g_buffer, SDL_static_cast(size_t, len)));
 		len = SDL_snprintf(g_buffer, sizeof(g_buffer), "%u", (m_showNames ? 2 : 0));
@@ -1622,6 +1625,33 @@ void Engine::onKeyDown(SDL_Event& event)
 
 	if(m_ingame)
 	{
+		if(m_wasdWalking)
+		{
+			//Tab or Esc switches between walking and the chat when chosen instead of Enter. What was typed
+			//stays in the chat line, and holding the key down doesn't switch back and forth.
+			if(isWasdToggleKey(event.key.keysym.sym, event.key.keysym.mod))
+			{
+				if(event.key.repeat == 0)
+					toggleChatInput();
+				return;
+			}
+
+			//While walking, Ctrl with a walking key turns, and Ctrl with a diagonal key does nothing: their
+			//usual functions (Skills window, logout, close channel) are too easy to hit by accident here
+			if(!m_chatInputEnabled && event.key.keysym.mod == KMOD_CTRL)
+			{
+				switch(event.key.keysym.sym)
+				{
+					case SDLK_w: turnDirection(DIRECTION_NORTH); return;
+					case SDLK_a: turnDirection(DIRECTION_WEST); return;
+					case SDLK_s: turnDirection(DIRECTION_SOUTH); return;
+					case SDLK_d: turnDirection(DIRECTION_EAST); return;
+					case SDLK_q: case SDLK_e: case SDLK_z: case SDLK_c: return;
+					default: break;
+				}
+			}
+		}
+
 		Uint16 modsNoLocks = event.key.keysym.mod & ~(KMOD_NUM | KMOD_CAPS | KMOD_MODE);
 		if(!engineIsNumLockEnabled())
 		{
@@ -1648,7 +1678,7 @@ void Engine::onKeyDown(SDL_Event& event)
 		{
 			if(event.key.keysym.sym == SDLK_RETURN || event.key.keysym.sym == SDLK_KP_ENTER)
 			{
-				if(m_chatInputEnabled)
+				if(m_chatInputEnabled || (m_wasdWalking && m_wasdToggleKey != WASD_TOGGLE_ENTER))
 				{
 					g_chat.sendMessage();
 					if(m_chatInputTemporary)
@@ -3455,10 +3485,7 @@ void Engine::resetToDefaultHotkeys(bool wasd)
 
 	if(wasd)
 	{
-		bindHotkey(CLIENT_HOTKEY_FIRST_KEY, SDLK_w, KMOD_CTRL, CLIENT_HOTKEY_MOVEMENT_TURNNORTH);
-		bindHotkey(CLIENT_HOTKEY_FIRST_KEY, SDLK_a, KMOD_CTRL, CLIENT_HOTKEY_MOVEMENT_TURNWEST);
-		bindHotkey(CLIENT_HOTKEY_FIRST_KEY, SDLK_s, KMOD_CTRL, CLIENT_HOTKEY_MOVEMENT_TURNSOUTH);
-		bindHotkey(CLIENT_HOTKEY_FIRST_KEY, SDLK_d, KMOD_CTRL, CLIENT_HOTKEY_MOVEMENT_TURNEAST);
+		//Turning with Ctrl+W, A, S and D is in onKeyDown: only while the chat is off
 		bindHotkey(CLIENT_HOTKEY_FIRST_KEY, SDLK_w, KMOD_NONE, CLIENT_HOTKEY_MOVEMENT_GONORTH);
 		bindHotkey(CLIENT_HOTKEY_FIRST_KEY, SDLK_a, KMOD_NONE, CLIENT_HOTKEY_MOVEMENT_GOWEST);
 		bindHotkey(CLIENT_HOTKEY_FIRST_KEY, SDLK_s, KMOD_NONE, CLIENT_HOTKEY_MOVEMENT_GOSOUTH);

@@ -25,10 +25,11 @@
 #include "../GUI_Elements/GUI_Button.h"
 #include "../GUI_Elements/GUI_Separator.h"
 #include "../GUI_Elements/GUI_CheckBox.h"
+#include "../GUI_Elements/GUI_Label.h"
 
 #define GENERAL_OPTIONS_TITLE "General Options"
 #define GENERAL_OPTIONS_WIDTH 246
-#define GENERAL_OPTIONS_HEIGHT 510
+#define GENERAL_OPTIONS_HEIGHT 554
 #define GENERAL_OPTIONS_HELP_LINK "http://www.tibia.com/gameguides/?subtopic=manual&section=options"
 #define GENERAL_OPTIONS_HELP_EVENTID 1000
 #define GENERAL_OPTIONS_CANCEL_EVENTID 1001
@@ -51,73 +52,114 @@
 #define GENERAL_OPTIONS_WASD_WALKING_W 210
 #define GENERAL_OPTIONS_WASD_WALKING_H 22
 #define GENERAL_OPTIONS_WASD_WALKING_EVENTID 1014
+#define GENERAL_OPTIONS_WASD_KEY_LABEL_TEXT "Switch WASD and chat with:"
+#define GENERAL_OPTIONS_WASD_KEY_LABEL_Y 127
+#define GENERAL_OPTIONS_WASD_KEY_X 18
+#define GENERAL_OPTIONS_WASD_KEY_Y 142
+#define GENERAL_OPTIONS_WASD_KEY_W 66
+#define GENERAL_OPTIONS_WASD_KEY_H 22
+#define GENERAL_OPTIONS_WASD_KEY_STEP 72
+#define GENERAL_OPTIONS_WASD_KEY_FIRST_EVENTID 1016 // one each for Enter, Tab and Esc, in the order of WasdToggleKey
+#define GENERAL_OPTIONS_WASD_KEY_COUNT 3
 #define GENERAL_OPTIONS_SMART_WALKING_TEXT "Smart Walking"
 #define GENERAL_OPTIONS_SMART_WALKING_X 18
-#define GENERAL_OPTIONS_SMART_WALKING_Y 131
+#define GENERAL_OPTIONS_SMART_WALKING_Y 175
 #define GENERAL_OPTIONS_SMART_WALKING_W 210
 #define GENERAL_OPTIONS_SMART_WALKING_H 22
 #define GENERAL_OPTIONS_SMART_WALKING_EVENTID 1015
 #define GENERAL_OPTIONS_SHOW_NAMES_TEXT "Show Names of Creatures"
 #define GENERAL_OPTIONS_SHOW_NAMES_X 18
-#define GENERAL_OPTIONS_SHOW_NAMES_Y 164
+#define GENERAL_OPTIONS_SHOW_NAMES_Y 208
 #define GENERAL_OPTIONS_SHOW_NAMES_W 210
 #define GENERAL_OPTIONS_SHOW_NAMES_H 22
 #define GENERAL_OPTIONS_SHOW_NAMES_EVENTID 1005
 #define GENERAL_OPTIONS_SHOW_MARKS_TEXT "Show Marks on Creatures"
 #define GENERAL_OPTIONS_SHOW_MARKS_X 18
-#define GENERAL_OPTIONS_SHOW_MARKS_Y 197
+#define GENERAL_OPTIONS_SHOW_MARKS_Y 241
 #define GENERAL_OPTIONS_SHOW_MARKS_W 210
 #define GENERAL_OPTIONS_SHOW_MARKS_H 22
 #define GENERAL_OPTIONS_SHOW_MARKS_EVENTID 1006
 #define GENERAL_OPTIONS_SHOW_FRAMES_TEXT "Show PvP Frames on Creatures"
 #define GENERAL_OPTIONS_SHOW_FRAMES_X 18
-#define GENERAL_OPTIONS_SHOW_FRAMES_Y 230
+#define GENERAL_OPTIONS_SHOW_FRAMES_Y 274
 #define GENERAL_OPTIONS_SHOW_FRAMES_W 210
 #define GENERAL_OPTIONS_SHOW_FRAMES_H 22
 #define GENERAL_OPTIONS_SHOW_FRAMES_EVENTID 1007
 #define GENERAL_OPTIONS_SHOW_ICONS_TEXT "Show Icons on NPCs"
 #define GENERAL_OPTIONS_SHOW_ICONS_X 18
-#define GENERAL_OPTIONS_SHOW_ICONS_Y 263
+#define GENERAL_OPTIONS_SHOW_ICONS_Y 307
 #define GENERAL_OPTIONS_SHOW_ICONS_W 210
 #define GENERAL_OPTIONS_SHOW_ICONS_H 22
 #define GENERAL_OPTIONS_SHOW_ICONS_EVENTID 1008
 #define GENERAL_OPTIONS_SHOW_EFFECTS_TEXT "Show Textual Effects"
 #define GENERAL_OPTIONS_SHOW_EFFECTS_X 18
-#define GENERAL_OPTIONS_SHOW_EFFECTS_Y 296
+#define GENERAL_OPTIONS_SHOW_EFFECTS_Y 340
 #define GENERAL_OPTIONS_SHOW_EFFECTS_W 210
 #define GENERAL_OPTIONS_SHOW_EFFECTS_H 22
 #define GENERAL_OPTIONS_SHOW_EFFECTS_EVENTID 1009
 #define GENERAL_OPTIONS_SHOW_COOLDOWN_TEXT "Show Cooldown Bar"
 #define GENERAL_OPTIONS_SHOW_COOLDOWN_X 18
-#define GENERAL_OPTIONS_SHOW_COOLDOWN_Y 329
+#define GENERAL_OPTIONS_SHOW_COOLDOWN_Y 373
 #define GENERAL_OPTIONS_SHOW_COOLDOWN_W 210
 #define GENERAL_OPTIONS_SHOW_COOLDOWN_H 22
 #define GENERAL_OPTIONS_SHOW_COOLDOWN_EVENTID 1010
 #define GENERAL_OPTIONS_SHOW_ACTION1_TEXT "Show Action Bar 1"
 #define GENERAL_OPTIONS_SHOW_ACTION1_X 18
-#define GENERAL_OPTIONS_SHOW_ACTION1_Y 362
+#define GENERAL_OPTIONS_SHOW_ACTION1_Y 406
 #define GENERAL_OPTIONS_SHOW_ACTION1_W 210
 #define GENERAL_OPTIONS_SHOW_ACTION1_H 22
 #define GENERAL_OPTIONS_SHOW_ACTION1_EVENTID 1011
 #define GENERAL_OPTIONS_SHOW_ACTION2_TEXT "Show Action Bar 2"
 #define GENERAL_OPTIONS_SHOW_ACTION2_X 18
-#define GENERAL_OPTIONS_SHOW_ACTION2_Y 395
+#define GENERAL_OPTIONS_SHOW_ACTION2_Y 439
 #define GENERAL_OPTIONS_SHOW_ACTION2_W 210
 #define GENERAL_OPTIONS_SHOW_ACTION2_H 22
 #define GENERAL_OPTIONS_SHOW_ACTION2_EVENTID 1012
 #define GENERAL_OPTIONS_ASK_BUY_PRODUCTS_TEXT "Ask Before Buying Products"
 #define GENERAL_OPTIONS_ASK_BUY_PRODUCTS_X 18
-#define GENERAL_OPTIONS_ASK_BUY_PRODUCTS_Y 428
+#define GENERAL_OPTIONS_ASK_BUY_PRODUCTS_Y 472
 #define GENERAL_OPTIONS_ASK_BUY_PRODUCTS_W 210
 #define GENERAL_OPTIONS_ASK_BUY_PRODUCTS_H 22
 #define GENERAL_OPTIONS_ASK_BUY_PRODUCTS_EVENTID 1013
 
 extern Engine g_engine;
 
-void general_options_Events(Uint32 event, Sint32)
+static GUI_CheckBox* getWasdKeyBox(GUI_Window* pWindow, Uint32 index)
+{
+	return SDL_static_cast(GUI_CheckBox*, pWindow->getChild(GENERAL_OPTIONS_WASD_KEY_FIRST_EVENTID + index));
+}
+
+static void wasdKeyChanged(Uint32 index, bool checked)
+{
+	//One of the boxes is always ticked: ticking one clears the others, and the ticked one can't be cleared
+	GUI_Window* pWindow = g_engine.getCurrentWindow();
+	if(!pWindow || pWindow->getInternalID() != GUI_WINDOW_GENERALOPTIONS)
+		return;
+
+	bool otherChecked = false;
+	for(Uint32 i = 0; i < GENERAL_OPTIONS_WASD_KEY_COUNT; ++i)
+	{
+		GUI_CheckBox* pCheckBox = getWasdKeyBox(pWindow, i);
+		if(i == index || !pCheckBox || !pCheckBox->isChecked())
+			continue;
+
+		otherChecked = true;
+		if(checked)
+			pCheckBox->setChecked(false);
+	}
+
+	GUI_CheckBox* pCheckBox = getWasdKeyBox(pWindow, index);
+	if(!checked && !otherChecked && pCheckBox && !pCheckBox->isChecked())
+		pCheckBox->setChecked(true);
+}
+
+void general_options_Events(Uint32 event, Sint32 status)
 {
 	switch(event)
 	{
+		case GENERAL_OPTIONS_WASD_KEY_FIRST_EVENTID:
+		case GENERAL_OPTIONS_WASD_KEY_FIRST_EVENTID + 1:
+		case GENERAL_OPTIONS_WASD_KEY_FIRST_EVENTID + 2: wasdKeyChanged(event - GENERAL_OPTIONS_WASD_KEY_FIRST_EVENTID, status != 0); break;
 		case GENERAL_OPTIONS_HELP_EVENTID: UTIL_OpenURL(GENERAL_OPTIONS_HELP_LINK); break;
 		case GENERAL_OPTIONS_CANCEL_EVENTID:
 		{
@@ -140,6 +182,12 @@ void general_options_Events(Uint32 event, Sint32)
 				pCheckBox = SDL_static_cast(GUI_CheckBox*, pWindow->getChild(GENERAL_OPTIONS_WASD_WALKING_EVENTID));
 				if(pCheckBox)
 					g_engine.setWasdWalking(pCheckBox->isChecked());
+				for(Uint32 i = 0; i < GENERAL_OPTIONS_WASD_KEY_COUNT; ++i)
+				{
+					pCheckBox = getWasdKeyBox(pWindow, i);
+					if(pCheckBox && pCheckBox->isChecked())
+						g_engine.setWasdToggleKey(SDL_static_cast(WasdToggleKey, i));
+				}
 				pCheckBox = SDL_static_cast(GUI_CheckBox*, pWindow->getChild(GENERAL_OPTIONS_SMART_WALKING_EVENTID));
 				if(pCheckBox)
 					g_engine.setSmartWalking(pCheckBox->isChecked());
@@ -189,6 +237,16 @@ void UTIL_generalOptions()
 	newCheckBox->setBoxEventCallback(&general_options_Events, GENERAL_OPTIONS_WASD_WALKING_EVENTID);
 	newCheckBox->startEvents();
 	newWindow->addChild(newCheckBox);
+	GUI_Label* newLabel = new GUI_Label(iRect(GENERAL_OPTIONS_WASD_KEY_X, GENERAL_OPTIONS_WASD_KEY_LABEL_Y, 0, 0), GENERAL_OPTIONS_WASD_KEY_LABEL_TEXT);
+	newWindow->addChild(newLabel);
+	static const char* const wasdKeyNames[GENERAL_OPTIONS_WASD_KEY_COUNT] = {"Enter", "Tab", "Esc"};
+	for(Uint32 i = 0; i < GENERAL_OPTIONS_WASD_KEY_COUNT; ++i)
+	{
+		newCheckBox = new GUI_CheckBox(iRect(GENERAL_OPTIONS_WASD_KEY_X + SDL_static_cast(Sint32, i) * GENERAL_OPTIONS_WASD_KEY_STEP, GENERAL_OPTIONS_WASD_KEY_Y, GENERAL_OPTIONS_WASD_KEY_W, GENERAL_OPTIONS_WASD_KEY_H), wasdKeyNames[i], (SDL_static_cast(Uint32, g_engine.getWasdToggleKey()) == i), GENERAL_OPTIONS_WASD_KEY_FIRST_EVENTID + i);
+		newCheckBox->setBoxEventCallback(&general_options_Events, GENERAL_OPTIONS_WASD_KEY_FIRST_EVENTID + i);
+		newCheckBox->startEvents();
+		newWindow->addChild(newCheckBox);
+	}
 	newCheckBox = new GUI_CheckBox(iRect(GENERAL_OPTIONS_SMART_WALKING_X, GENERAL_OPTIONS_SMART_WALKING_Y, GENERAL_OPTIONS_SMART_WALKING_W, GENERAL_OPTIONS_SMART_WALKING_H), GENERAL_OPTIONS_SMART_WALKING_TEXT, g_engine.hasSmartWalking(), GENERAL_OPTIONS_SMART_WALKING_EVENTID);
 	newCheckBox->setBoxEventCallback(&general_options_Events, GENERAL_OPTIONS_SMART_WALKING_EVENTID);
 	newCheckBox->startEvents();

@@ -321,6 +321,10 @@ class Engine
 		void setOpenChannels(const std::vector<std::pair<Uint16, std::string>>& channels) {m_openChannels = channels;}
 		const std::vector<std::pair<Uint16, std::string>>& getOpenChannels() {return m_openChannels;}
 		SDL_INLINE bool hasWasdWalking() {return m_wasdWalking;}
+		SDL_INLINE void setWasdToggleKey(WasdToggleKey key) {m_wasdToggleKey = key;}
+		SDL_INLINE WasdToggleKey getWasdToggleKey() {return m_wasdToggleKey;}
+		//Tab or Esc when chosen instead of Enter; Enter itself is handled where it sends the chat line
+		SDL_INLINE bool isWasdToggleKey(SDL_Keycode key, Uint16 mods) {return (mods == KMOD_NONE && ((m_wasdToggleKey == WASD_TOGGLE_TAB && key == SDLK_TAB) || (m_wasdToggleKey == WASD_TOGGLE_ESCAPE && key == SDLK_ESCAPE)));}
 		SDL_INLINE bool isChatInputEnabled() {return m_chatInputEnabled;}
 		SDL_INLINE bool isChatInputTemporary() {return m_chatInputTemporary;}
 		SDL_INLINE bool hasSmartWalking() {return m_smartWalking;}
@@ -507,6 +511,7 @@ class Engine
 		bool m_classicControl = true;
 		bool m_autoChaseOff = true;
 		std::vector<std::pair<Uint16, std::string>> m_openChannels;//chat channels (id, name) joined again at login, as the original client's OpenChannel lines
+		WasdToggleKey m_wasdToggleKey = WASD_TOGGLE_ENTER;
 		bool m_wasdWalking = false;
 		bool m_smartWalking = false;
 		bool m_chatInputEnabled = true;

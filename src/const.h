@@ -435,6 +435,14 @@ enum ChaseMode : Uint8
 	CHASEMODE_FOLLOW = 1
 };
 
+//The key that switches between WASD walking and the chat (Options > General)
+enum WasdToggleKey : Uint8
+{
+	WASD_TOGGLE_ENTER = 0,
+	WASD_TOGGLE_TAB = 1,
+	WASD_TOGGLE_ESCAPE = 2
+};
+
 enum SecureMode : Uint8
 {
 	//The values the server reads: 1 = secure, as the original client sends it
