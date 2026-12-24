@@ -36,7 +36,12 @@
 //another key. Below them, apart from the list, the key that starts and stops the CAM recorder.
 #define HOTKEYS_TITLE "Hotkey Options"
 #define HOTKEYS_WIDTH 285
-#define HOTKEYS_HEIGHT 476
+#if CLIENT_OBJECT_HOTKEYS > 0
+#define HOTKEYS_OBJECT_SECTION_H 92
+#else
+#define HOTKEYS_OBJECT_SECTION_H 0
+#endif
+#define HOTKEYS_HEIGHT (384 + HOTKEYS_OBJECT_SECTION_H)
 #define HOTKEYS_CANCEL_EVENTID 1000
 #define HOTKEYS_OK_EVENTID 1001
 
@@ -114,14 +119,14 @@
 #define HOTKEYS_CROSSHAIRS_EVENTID 1014
 
 //CAM recorder key: title, the key in a sunken box like the list's, Change key button and info line
-#define HOTKEYS_RECORD_SEPARATOR_Y 368
+#define HOTKEYS_RECORD_SEPARATOR_Y (276 + HOTKEYS_OBJECT_SECTION_H)
 #define HOTKEYS_RECORD_TITLE_X 18
-#define HOTKEYS_RECORD_TITLE_Y 376
+#define HOTKEYS_RECORD_TITLE_Y (284 + HOTKEYS_OBJECT_SECTION_H)
 #define HOTKEYS_RECORD_TITLE_TEXT "CAM recorder start/stop key:"
 #define HOTKEYS_RECORD_BUTTON_TEXT "Change key"
 #define HOTKEYS_RECORD_BUTTON_W GUI_UI_BUTTON_86PX_GRAY_UP_W
 #define HOTKEYS_RECORD_BUTTON_X (HOTKEYS_WIDTH - 18 - HOTKEYS_RECORD_BUTTON_W)
-#define HOTKEYS_RECORD_BUTTON_Y 389
+#define HOTKEYS_RECORD_BUTTON_Y (297 + HOTKEYS_OBJECT_SECTION_H)
 #define HOTKEYS_RECORD_BOX_X 18
 #define HOTKEYS_RECORD_BOX_Y HOTKEYS_RECORD_BUTTON_Y
 #define HOTKEYS_RECORD_BOX_W (HOTKEYS_RECORD_BUTTON_X - 4 - HOTKEYS_RECORD_BOX_X)
@@ -131,7 +136,7 @@
 #define HOTKEYS_RECORD_KEY_EVENTID 1015
 #define HOTKEYS_RECORD_BUTTON_EVENTID 1016
 #define HOTKEYS_RECORD_INFO_X 18
-#define HOTKEYS_RECORD_INFO_Y 412
+#define HOTKEYS_RECORD_INFO_Y (320 + HOTKEYS_OBJECT_SECTION_H)
 #define HOTKEYS_RECORD_INFO_EVENTID 1017
 
 extern Engine g_engine;
@@ -533,7 +538,7 @@ static bool getHotkeyControls(GUI_Window* pWindow, HotkeyControls& controls)
 	controls.object = SDL_static_cast(GUI_HotkeyItemBox*, pWindow->getChild(HOTKEYS_OBJECT_BOX_EVENTID));
 	controls.recordKey = SDL_static_cast(GUI_Label*, pWindow->getChild(HOTKEYS_RECORD_KEY_EVENTID));
 	controls.recordInfo = SDL_static_cast(GUI_Label*, pWindow->getChild(HOTKEYS_RECORD_INFO_EVENTID));
-	return (controls.list && controls.text && controls.check && controls.info && controls.object && controls.recordKey && controls.recordInfo);
+	return (controls.list && controls.text && controls.check && controls.info && (controls.object || CLIENT_OBJECT_HOTKEYS == 0) && controls.recordKey && controls.recordInfo);
 }
 
 static GUI_Window* getHotkeyWindow()
@@ -553,7 +558,8 @@ static void showCurrentRow(GUI_Window* pWindow, HotkeyControls& controls)
 		PlayerHotkey& hotkey = s_editHotkeys[s_currentRow];
 		controls.text->setText(hotkey.text);
 		controls.check->setChecked(hotkey.sendAutomatically);
-		controls.object->setItemData(hotkey.itemId, hotkey.itemSubtype);
+		if(controls.object)
+			controls.object->setItemData(hotkey.itemId, hotkey.itemSubtype);
 		controls.info->setName(describeKey(hotkey.keycode, hotkey.modifers));
 		pWindow->lockActiveElement(false);
 		pWindow->setActiveElement(controls.text);
@@ -563,7 +569,8 @@ static void showCurrentRow(GUI_Window* pWindow, HotkeyControls& controls)
 	{
 		controls.text->setText(std::string());
 		controls.check->setChecked(false);
-		controls.object->setItemData(0, 0);
+		if(controls.object)
+			controls.object->setItemData(0, 0);
 		controls.info->setName(getIdleInfo());
 		pWindow->lockActiveElement(false);
 		pWindow->setActiveElement(controls.list);
@@ -792,7 +799,8 @@ void hotkey_Events(Uint32 event, Sint32)
 			{
 				//A hotkey has a text or an object, not both
 				hotkey.itemId = 0;
-				controls.object->setItemData(0, 0);
+				if(controls.object)
+					controls.object->setItemData(0, 0);
 			}
 			controls.list->set(s_currentRow, buildListEntry(hotkey));
 		}
@@ -970,6 +978,7 @@ static GUI_Window* openHotkeyWindow()
 	newCheckBox->startEvents();
 	newWindow->addChild(newCheckBox);
 
+	#if CLIENT_OBJECT_HOTKEYS > 0
 	newLabel = new GUI_Label(iRect(HOTKEYS_LABEL_OBJECT_X, HOTKEYS_LABEL_OBJECT_Y, 0, 0), HOTKEYS_LABEL_OBJECT_TITLE);
 	newWindow->addChild(newLabel);
 
@@ -981,6 +990,7 @@ static GUI_Window* openHotkeyWindow()
 	addObjectButton(newWindow, HOTKEYS_OBJECT_USEBUTTON_X, 0, "Use on yourself", HOTKEYS_USE_YOURSELF_EVENTID);
 	addObjectButton(newWindow, HOTKEYS_OBJECT_USEBUTTON_X, 1, "Use on target", HOTKEYS_USE_TARGET_EVENTID);
 	addObjectButton(newWindow, HOTKEYS_OBJECT_USEBUTTON_X, 2, "With crosshairs", HOTKEYS_CROSSHAIRS_EVENTID);
+	#endif
 
 	//CAM recorder key, kept apart from the hotkey list
 	GUI_Separator* newSeparator = new GUI_Separator(iRect(13, HOTKEYS_RECORD_SEPARATOR_Y, HOTKEYS_WIDTH - 26, 2));

@@ -33,6 +33,10 @@
 //#define __ALPHA_SPRITES__
 #endif
 
+//Object hotkeys (use an object, on yourself, on the target or with crosshairs).
+//0 leaves them out, for a classic client like 7.72 where a hotkey only says or writes a text.
+#define CLIENT_OBJECT_HOTKEYS 1
+
 const char CLIENT_ASSET_PIC[] = "Tibia.pic";
 const char CLIENT_ASSET_DAT[] = "Tibia.dat";
 const char CLIENT_ASSET_SPR[] = "Tibia.spr";

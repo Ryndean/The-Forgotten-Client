@@ -602,6 +602,7 @@ void Engine::loadCFG()
 			playerHotkeys.push_back(hotkey);
 		}
 
+		#if CLIENT_OBJECT_HOTKEYS > 0
 		vectorData = cfg.fetchKeys("HotkeyItem");
 		for(StringVector::iterator it = vectorData.begin(), end = vectorData.end(); it != end; ++it)
 		{
@@ -632,6 +633,7 @@ void Engine::loadCFG()
 				hotkey.itemUsageType = CLIENT_HOTKEY_ACTION_WITHCROSSHAIRS;
 			playerHotkeys.push_back(hotkey);
 		}
+		#endif
 		setPlayerHotkeys(playerHotkeys);
 
 		data = cfg.fetchKey("RecordKey");
