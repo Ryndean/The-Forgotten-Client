@@ -61,7 +61,7 @@ class GUI_VipContainer : public GUI_Container
 class GUI_VipPlayer : public GUI_Element
 {
 	public:
-		GUI_VipPlayer(iRect boxRect, const std::string& name, Uint32 _GUID, Uint32 iconId, Uint8 status, Uint32 internalID = 0);
+		GUI_VipPlayer(iRect boxRect, const std::string& name, Uint32 _GUID, Uint32 iconId, Uint8 status, Uint32 loginTime, Uint32 internalID = 0);
 
 		// non-copyable
 		GUI_VipPlayer(const GUI_VipPlayer&) = delete;
@@ -82,6 +82,8 @@ class GUI_VipPlayer : public GUI_Element
 		GUI_DynamicLabel m_name;
 		Uint32 m_GUID;
 		Uint32 m_iconId;
+		Uint32 m_loginTime;
+		Uint8 m_red, m_green, m_blue;
 		bool m_hover = false;
 };
 

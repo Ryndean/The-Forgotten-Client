@@ -139,8 +139,21 @@ extern Engine g_engine;
 extern Game g_game;
 extern Chat g_chat;
 
+extern Uint32 g_frameTime;
+
 std::unordered_set<std::string> g_vips;
 std::vector<VipPlayers> g_vipPlayers;
+
+//When a player's login message came, for the ten seconds the name is shown in white. Players who were
+//already online when we logged in have no entry.
+#define VIP_LOGIN_HIGHLIGHT_TIME 10000
+static std::unordered_map<Uint32, Uint32> g_vipLoginTimes;
+
+static Uint32 getVipLoginTime(Uint32 playerGUID)
+{
+	std::unordered_map<Uint32, Uint32>::iterator it = g_vipLoginTimes.find(playerGUID);
+	return (it != g_vipLoginTimes.end() ? it->second : 0);
+}
 std::vector<VipGroups> g_vipGroups;
 VipAction g_lastVipAction;
 Uint32 g_vipIconId = 0;
@@ -789,7 +802,7 @@ void UTIL_recreateVipWindow(GUI_VipContainer* container)
 					std::vector<Uint8>::iterator vit = std::find(vipPlayer.groups.begin(), vipPlayer.groups.end(), vipGroup.groupId);
 					if(vit != vipPlayer.groups.end())
 					{
-						GUI_VipPlayer* newPlayer = new GUI_VipPlayer(iRect(2, PosY, 152, 14), vipPlayer.playerName, vipPlayer.playerGUID, vipPlayer.iconId, vipPlayer.status);
+						GUI_VipPlayer* newPlayer = new GUI_VipPlayer(iRect(2, PosY, 152, 14), vipPlayer.playerName, vipPlayer.playerGUID, vipPlayer.iconId, vipPlayer.status, getVipLoginTime(vipPlayer.playerGUID));
 						newPlayer->startEvents();
 						container->addChild(newPlayer, false);
 						PosY += 16;
@@ -815,7 +828,7 @@ void UTIL_recreateVipWindow(GUI_VipContainer* container)
 						PosY += 20;
 						firstDisplay = false;
 					}
-					GUI_VipPlayer* newPlayer = new GUI_VipPlayer(iRect(2, PosY, 152, 14), vipPlayer.playerName, vipPlayer.playerGUID, vipPlayer.iconId, vipPlayer.status);
+					GUI_VipPlayer* newPlayer = new GUI_VipPlayer(iRect(2, PosY, 152, 14), vipPlayer.playerName, vipPlayer.playerGUID, vipPlayer.iconId, vipPlayer.status, getVipLoginTime(vipPlayer.playerGUID));
 					newPlayer->startEvents();
 					container->addChild(newPlayer, false);
 					PosY += 16;
@@ -831,7 +844,7 @@ void UTIL_recreateVipWindow(GUI_VipContainer* container)
 			VipPlayers& vipPlayer = (*it);
 			if(!g_engine.getBuddyHideOffline() || vipPlayer.status != VIP_STATUS_OFFLINE)
 			{
-				GUI_VipPlayer* newPlayer = new GUI_VipPlayer(iRect(2, PosY, 152, 14), vipPlayer.playerName, vipPlayer.playerGUID, vipPlayer.iconId, vipPlayer.status);
+				GUI_VipPlayer* newPlayer = new GUI_VipPlayer(iRect(2, PosY, 152, 14), vipPlayer.playerName, vipPlayer.playerGUID, vipPlayer.iconId, vipPlayer.status, getVipLoginTime(vipPlayer.playerGUID));
 				newPlayer->startEvents();
 				container->addChild(newPlayer, false);
 				PosY += 16;
@@ -979,6 +992,7 @@ void UTIL_resetVipPlayers()
 {
 	g_vips.clear();
 	g_vipPlayers.clear();
+	g_vipLoginTimes.clear();
 	g_recreateVipWindow = true;
 }
 
@@ -1013,6 +1027,10 @@ void UTIL_changeVipStatus(Uint32 playerGUID, Uint8 status)
 		{
 			g_needSortVips = true;
 			vipPlayer.status = status;
+			if(status == VIP_STATUS_ONLINE)
+				g_vipLoginTimes[playerGUID] = UTIL_max<Uint32>(g_frameTime, 1);
+			else
+				g_vipLoginTimes.erase(playerGUID);
 			g_recreateVipWindow = true;
 			if(vipPlayer.notifyLogin && status != VIP_STATUS_PENDING)
 			{
@@ -1105,8 +1123,8 @@ void GUI_VipContainer::onRMouseUp(Sint32 x, Sint32 y)
 	g_vipRMouse = false;
 }
 
-GUI_VipPlayer::GUI_VipPlayer(iRect boxRect, const std::string& name, Uint32 _GUID, Uint32 iconId, Uint8 status, Uint32 internalID) :
-	m_name(iRect(0, 0, boxRect.x2 - 20, boxRect.y2), name), m_GUID(_GUID), m_iconId(iconId)
+GUI_VipPlayer::GUI_VipPlayer(iRect boxRect, const std::string& name, Uint32 _GUID, Uint32 iconId, Uint8 status, Uint32 loginTime, Uint32 internalID) :
+	m_name(iRect(0, 0, boxRect.x2 - 20, boxRect.y2), name), m_GUID(_GUID), m_iconId(iconId), m_loginTime(loginTime)
 {
 	Uint8 red, green, blue;
 	if(status == VIP_STATUS_ONLINE)
@@ -1129,6 +1147,9 @@ GUI_VipPlayer::GUI_VipPlayer(iRect boxRect, const std::string& name, Uint32 _GUI
 	}
 
 	m_internalID = internalID;
+	m_red = red;
+	m_green = green;
+	m_blue = blue;
 	m_name.setColor(red, green, blue);
 	setRect(boxRect);
 }
@@ -1174,6 +1195,13 @@ void GUI_VipPlayer::setRect(iRect& NewRect)
 
 void GUI_VipPlayer::render()
 {
+	// As in the original client, a player who just came online is shown in white for ten seconds
+	bool highlight = (m_loginTime != 0 && (g_frameTime - m_loginTime) < VIP_LOGIN_HIGHLIGHT_TIME);
+	if(highlight)
+		m_name.setColor(248, 248, 248);
+	else
+		m_name.setColor(m_red, m_green, m_blue);
+
 	GUI_VipIcon::renderIcon(m_iconId, m_tRect.x1, m_tRect.y1 + 1);
 	m_name.render();
 }
