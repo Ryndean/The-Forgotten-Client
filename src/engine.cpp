@@ -2496,6 +2496,8 @@ void Engine::onLMouseUp(Sint32 x, Sint32 y)
 		{
 			Creature* topCreature = NULL;
 			ItemUI* itemui = NULL;
+			Creature* lookCreature = NULL;
+			bool lookAtSquare = false;
 			Thing* lookThing = NULL;
 			Thing* useThing = NULL;
 
@@ -2526,6 +2528,8 @@ void Engine::onLMouseUp(Sint32 x, Sint32 y)
 				{
 					lookThing = tile->getTopLookThing();
 					useThing = tile->getTopUseThing();
+					lookCreature = tile->getTopCreature();
+					lookAtSquare = true;
 				}
 			}
 
@@ -2534,16 +2538,20 @@ void Engine::onLMouseUp(Sint32 x, Sint32 y)
 				Uint16 keyMods = UTIL_parseModifiers(SDL_static_cast(Uint16, SDL_GetModState()));
 				if(m_actionData == CLIENT_ACTION_EXTRAMOUSE || keyMods == KMOD_SHIFT)
 				{
-					if(topCreature)
+					//As in the original client, a look goes by the square under the cursor. topCreature is the one
+					//drawn there, which can stand on the next square: creatures are drawn up and to the left.
+					if(!lookAtSquare)
+						lookCreature = topCreature;
+					if(lookCreature)
 					{
 						if(g_game.hasGameFeature(GAME_FEATURE_LOOKATCREATURE))
-							g_game.sendLookInBattle(topCreature->getId());
+							g_game.sendLookInBattle(lookCreature->getId());
 						else
 						{
-							Position& position = topCreature->getCurrentPosition();
+							Position& position = lookCreature->getCurrentPosition();
 							Tile* creatureTile = g_map.getTile(position);
 							if(creatureTile)
-								g_game.sendLookAt(position, 0x62, SDL_static_cast(Uint8, creatureTile->getThingStackPos(topCreature)));
+								g_game.sendLookAt(position, 0x62, SDL_static_cast(Uint8, creatureTile->getThingStackPos(lookCreature)));
 						}
 					}
 					else if(lookThing)
@@ -2865,6 +2873,8 @@ void Engine::onRMouseUp(Sint32 x, Sint32 y)
 		{
 			Creature* topCreature = NULL;
 			ItemUI* itemui = NULL;
+			Creature* lookCreature = NULL;
+			bool lookAtSquare = false;
 			Thing* lookThing = NULL;
 			Thing* useThing = NULL;
 
@@ -2893,6 +2903,8 @@ void Engine::onRMouseUp(Sint32 x, Sint32 y)
 				{
 					lookThing = tile->getTopLookThing();
 					useThing = tile->getTopUseThing();
+					lookCreature = tile->getTopCreature();
+					lookAtSquare = true;
 				}
 			}
 
@@ -2901,16 +2913,20 @@ void Engine::onRMouseUp(Sint32 x, Sint32 y)
 				Uint16 keyMods = UTIL_parseModifiers(SDL_static_cast(Uint16, SDL_GetModState()));
 				if(m_actionData == CLIENT_ACTION_EXTRAMOUSE || keyMods == KMOD_SHIFT)
 				{
-					if(topCreature)
+					//As in the original client, a look goes by the square under the cursor. topCreature is the one
+					//drawn there, which can stand on the next square: creatures are drawn up and to the left.
+					if(!lookAtSquare)
+						lookCreature = topCreature;
+					if(lookCreature)
 					{
 						if(g_game.hasGameFeature(GAME_FEATURE_LOOKATCREATURE))
-							g_game.sendLookInBattle(topCreature->getId());
+							g_game.sendLookInBattle(lookCreature->getId());
 						else
 						{
-							Position& position = topCreature->getCurrentPosition();
+							Position& position = lookCreature->getCurrentPosition();
 							Tile* creatureTile = g_map.getTile(position);
 							if(creatureTile)
-								g_game.sendLookAt(position, 0x62, SDL_static_cast(Uint8, creatureTile->getThingStackPos(topCreature)));
+								g_game.sendLookAt(position, 0x62, SDL_static_cast(Uint8, creatureTile->getThingStackPos(lookCreature)));
 						}
 					}
 					else if(lookThing)
@@ -4421,11 +4437,17 @@ void Engine::standardThingEvent(Uint32 event, Sint32)
 			{
 				Uint32 creatureId = actionData.creatureId;
 				Creature* creature = g_map.getCreatureById(creatureId);
+				if(actionData.itemId != 0)
+				{
+					//The menu of a map square: Look goes by that square, not by a creature drawn over it
+					Tile* lookTile = g_map.getTile(pos);
+					creature = (lookTile ? lookTile->getTopCreature() : NULL);
+				}
 				if(creature)
 				{
 					if(g_game.hasGameFeature(GAME_FEATURE_LOOKATCREATURE))
 					{
-						g_game.sendLookInBattle(creatureId);
+						g_game.sendLookInBattle(creature->getId());
 						return;
 					}
 					else
