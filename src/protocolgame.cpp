@@ -9230,6 +9230,7 @@ Sint32 ProtocolGame::setTileDescription(InputMessage& msg, const Position& posit
 		}
 
 		Thing* thing = internalGetThing(msg, position);
+		bool keepWalk = false;
 		if(tile && thing && thing->isCreature())
 		{
 			// A creature can only stand on one square: one the client already knows, sent again as
@@ -9243,9 +9244,14 @@ Sint32 ProtocolGame::setTileDescription(InputMessage& msg, const Position& posit
 				if(oldTile && oldTile != tile)
 					oldTile->removeThing(creature);
 			}
+			else
+				keepWalk = creature->isWalking();
 		}
+		// A square sent again while a creature is stepping onto it leaves the step alone, as in the
+		// original client. TVP servers send a square with nine things or more again when the depot's
+		// stone tile goes down under the player, which used to cut the step short.
 		if(tile)
-			tile->addThing(thing);
+			tile->addThing(thing, false, keepWalk);
 	}
 	updateMinimapTile(position, tile);
 	return 0;
