@@ -2605,6 +2605,8 @@ bool Game::containerHasParent(Uint8 cid)
 	return false;
 }
 
+static const Uint32 EXP_SPEED_WINDOW = 3600; //seconds
+
 void Game::resetPlayerExperienceTable()
 {
 	m_expTable.clear();
@@ -2613,18 +2615,24 @@ void Game::resetPlayerExperienceTable()
 
 void Game::updatePlayerExperienceTable()
 {
+	// The experience gained in the last hour (or since the login or the last reset), divided by that
+	// time. It used to be the last five minutes, so the number jumped with every good or slow spell.
+	// Only gains are added up: experience lost by dying made the difference wrap to a huge number.
 	Uint32 timeStamp = g_frameTime / 1000;
-	if(!m_expTable.empty())
-	{
-		std::pair<Uint32, Uint64>& pair = m_expTable.front();
-		double expDiff = SDL_static_cast(double, (m_playerExperience - pair.second));
-		double timeDiff = SDL_static_cast(double, (timeStamp - pair.first));
-		m_playerExpSpeed = expDiff / UTIL_max<double>(timeDiff, 1.0);
-	}
+	if(m_expTable.empty())
+		m_expGained = 0;
+	else if(m_playerExperience > m_expLast)
+		m_expGained += m_playerExperience - m_expLast;
+	m_expLast = m_playerExperience;
 
-	m_expTable.push_back(std::make_pair(timeStamp, m_playerExperience));
-	if(m_expTable.size() > 60)
-		m_expTable.erase(m_expTable.begin());
+	m_expTable.push_back(std::make_pair(timeStamp, m_expGained));
+	while(m_expTable.size() > 1 && timeStamp - m_expTable.front().first > EXP_SPEED_WINDOW)
+		m_expTable.pop_front();
+
+	// The first minute counts as a whole one, or a kill right after the start would show a wild number
+	std::pair<Uint32, Uint64>& pair = m_expTable.front();
+	double timeDiff = SDL_static_cast(double, (timeStamp - pair.first));
+	m_playerExpSpeed = SDL_static_cast(double, (m_expGained - pair.second)) / UTIL_max<double>(timeDiff, 60.0);
 }
 
 std::string Game::getPlayerName()

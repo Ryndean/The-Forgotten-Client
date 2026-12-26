@@ -22,6 +22,7 @@
 #ifndef __FILE_GAME_h_
 #define __FILE_GAME_h_
 
+#include <deque>
 #include "position.h"
 
 enum Stats_Cached_State : Uint16
@@ -358,7 +359,7 @@ class Game
 	protected:
 		std::bitset<GAME_FEATURE_LAST> m_gameFeatures;
 		std::vector<Direction> m_autoWalkDirections;
-		std::vector<std::pair<Uint32, Uint64>> m_expTable;
+		std::deque<std::pair<Uint32, Uint64>> m_expTable;
 		std::map<ResourceBalanceTypes, Uint64> m_resourceBalances;
 		std::string m_storeUrl;
 
@@ -371,6 +372,8 @@ class Game
 		Uint64 m_playerExperience = 0;
 		double m_playerExpBonus = 0.0;
 		double m_playerExpSpeed = 0.0;
+		Uint64 m_expLast = 0;
+		Uint64 m_expGained = 0;
 		double m_playerCapacity = 0.0;
 		double m_playerTotalCapacity = 0.0;
 
