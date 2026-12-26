@@ -2030,7 +2030,8 @@ void Engine::onKeyUp(SDL_Event& event)
 		if(m_smartWalking && directionMask != 0)
 		{
 			m_smartWalkDirections &= SDL_static_cast(Uint8, ~directionMask);
-			if(m_smartWalkDirections != 0)
+			//With Ctrl, Shift or Alt held no new step starts, the one waiting is only cancelled
+			if(m_smartWalkDirections != 0 && (event.key.keysym.mod & ~(KMOD_NUM | KMOD_CAPS | KMOD_MODE)) == KMOD_NONE)
 			{
 				g_game.checkMovement(engineGetSmartWalkDirection(m_smartWalkDirections, direction));
 				return;
@@ -2068,11 +2069,10 @@ void Engine::onKeyUp(SDL_Event& event)
 		{
 			if(engineIsNumLockEnabled())
 				return;
+			//Also with Ctrl, Shift or Alt held: it is still the key that was walking
+			releaseDirection(direction);
 			if(modsNoLocks == KMOD_NONE)
-			{
-				releaseDirection(direction);
 				return;
-			}
 		}
 
 		if(event.key.keysym.mod == KMOD_NONE)
@@ -2092,6 +2092,13 @@ void Engine::onKeyUp(SDL_Event& event)
 		}
 
 		HotkeyUsage* hotkey = getHotkey(event.key.keysym.sym, event.key.keysym.mod);
+		if(event.key.keysym.mod != KMOD_NONE)
+		{
+			//A walking key let go while Ctrl, Shift or Alt is held is still that walking key
+			HotkeyUsage* walkHotkey = getHotkey(event.key.keysym.sym, KMOD_NONE);
+			if(walkHotkey && engineIsMovementHotkey(walkHotkey->hotkey))
+				hotkey = walkHotkey;
+		}
 		if(hotkey)
 		{
 			if(m_wasdWalking && m_chatInputEnabled && engineIsMovementHotkey(hotkey->hotkey) && isWasdMovementKey(event.key.keysym.sym))
