@@ -250,7 +250,7 @@ void GUI_TextBox::onLMouseDown(Sint32 x, Sint32)
 	m_selecting = true;
 
 	m_cursorRelativePosition = getNearestLetter(x);
-	m_cursorPosition = m_positionOfFirstShownLetter + m_cursorRelativePosition;
+	m_cursorPosition = UTIL_min<Uint32>(m_positionOfFirstShownLetter + m_cursorRelativePosition, SDL_static_cast(Uint32, m_sText.length()));
 
 	m_selectionReference = m_cursorPosition;
 	setSelection(m_selectionReference, m_cursorPosition);
@@ -266,7 +266,7 @@ void GUI_TextBox::onMouseMove(Sint32 x, Sint32, bool)
 	if(m_selecting)
 	{
 		m_cursorRelativePosition = getNearestLetter(x);
-		m_cursorPosition = m_positionOfFirstShownLetter + m_cursorRelativePosition;
+		m_cursorPosition = UTIL_min<Uint32>(m_positionOfFirstShownLetter + m_cursorRelativePosition, SDL_static_cast(Uint32, m_sText.length()));
 
 		setSelection(m_selectionReference, m_cursorPosition);
 	}
@@ -380,6 +380,9 @@ Sint32 GUI_TextBox::addTextToTextBox(std::string text, Uint32 position)
 
 void GUI_TextBox::removeTextToTextBox(Sint32 nbr, Uint32 position)
 {
+	if(position > SDL_static_cast(Uint32, m_sText.length()))
+		return;
+
 	m_sText.erase(position, nbr);
 	m_sVisibleText.erase(position, nbr);
 	if(m_eventHandlerFunction)
@@ -421,6 +424,9 @@ void GUI_TextBox::setText(const std::string text, bool updateCursor)
     {
         m_cursorPosition = 0;
         m_cursorRelativePosition = 0;
+        //A long text before this one had scrolled the box; without this a click put the cursor behind the new text
+        m_positionOfFirstShownLetter = 0;
+        clearSelection();
     }
 	if(m_eventHandlerFunction)
 		UTIL_SafeEventHandler(m_eventHandlerFunction, m_evtParam, 0);
@@ -499,7 +505,7 @@ Uint32 GUI_TextBox::getNearestLetter(Sint32 x)
 			if(SDL_abs(x - position) < SDL_abs(x - lastPosition))
 				return i;
 			else
-				return i - 1;
+				return (i > 0 ? i - 1 : 0); //left of the first letter
 		}
 		lastPosition = position;
 	}

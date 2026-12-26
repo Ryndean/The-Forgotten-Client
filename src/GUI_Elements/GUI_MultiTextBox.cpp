@@ -539,6 +539,9 @@ Sint32 GUI_MultiTextBox::addTextToTextBox(std::string text, Uint32 position)
 
 void GUI_MultiTextBox::removeTextToTextBox(Sint32 nbr, Uint32 position)
 {
+	if(position > SDL_static_cast(Uint32, m_sText.length()))
+		return;
+
 	m_sText.erase(position, nbr);
 	if(m_eventHandlerFunction)
 		UTIL_SafeEventHandler(m_eventHandlerFunction, m_evtParam, 2);
@@ -558,6 +561,9 @@ void GUI_MultiTextBox::setText(const std::string text)
 	if(SDL_static_cast(Uint32, text.length()) > m_maxLength)
 		m_sText.resize(SDL_static_cast(size_t, m_maxLength));
 
+	if(m_cursorPosition > SDL_static_cast(Uint32, m_sText.length()))
+		m_cursorPosition = SDL_static_cast(Uint32, m_sText.length());
+	clearSelection();
 	if(m_eventHandlerFunction)
 		UTIL_SafeEventHandler(m_eventHandlerFunction, m_evtParam, 0);
 	m_needUpdate = true;
@@ -655,11 +661,11 @@ Uint32 GUI_MultiTextBox::getCursorPosition(Sint32 x, Sint32 y)
 					if(SDL_abs(x - position) < SDL_abs(x - lastPosition))
 						return SDL_static_cast(Uint32, currentLine.lineStart + i);
 					else
-						return SDL_static_cast(Uint32, currentLine.lineStart + i - 1);
+						return SDL_static_cast(Uint32, currentLine.lineStart + (i > 0 ? i - 1 : 0)); //0: left of the first letter
 				}
 				lastPosition = position;
 			}
-			return SDL_static_cast(Uint32, currentLine.lineStart + currentLine.lineLength - 1);
+			return SDL_static_cast(Uint32, currentLine.lineStart + (currentLine.lineLength > 0 ? currentLine.lineLength - 1 : 0));
 		}
 		posY += 14;
 		if(posY > endY)
@@ -667,5 +673,5 @@ Uint32 GUI_MultiTextBox::getCursorPosition(Sint32 x, Sint32 y)
 	}
 	if(it == end)
 		return SDL_static_cast(Uint32, m_sText.length());
-	return SDL_static_cast(Uint32, (*it).lineStart + (*it).lineLength - 1);
+	return SDL_static_cast(Uint32, (*it).lineStart + ((*it).lineLength > 0 ? (*it).lineLength - 1 : 0));
 }
