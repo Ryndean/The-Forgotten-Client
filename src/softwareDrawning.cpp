@@ -35,7 +35,6 @@ struct SOFTWARE_threadData {
 	SDL_Surface* dst;
 	SDL_Rect sr;
 	SDL_Rect dr;
-	bool waiting;
 	bool drawning;
 	bool exiting;
 	Uint8 lightning;
@@ -1404,6 +1403,9 @@ void SDL_DrawLightMap_new(SDL_Surface* src, LightMap* lightmap, Sint32 x, Sint32
 	}
 }
 
+//Work is handed over, and waited for, only with drawMutex held. Without it a thread on its way to
+//sleep could miss the signal: it then slept with work waiting while the client waited for it, forever
+//("Not Responding").
 static int SOFTWARE_drawthread(void* data)
 {
 	SOFTWARE_threadData* thread = SDL_reinterpret_cast(SOFTWARE_threadData*, data);
@@ -1411,7 +1413,8 @@ static int SOFTWARE_drawthread(void* data)
 	while(true)
 	{
 		SDL_LockMutex(thread->drawMutex);
-		if(!thread->drawning) SDL_CondWait(thread->drawCond, thread->drawMutex);
+		while(!thread->drawning && !thread->exiting)
+			SDL_CondWait(thread->drawCond, thread->drawMutex);
 		if(thread->exiting)
 		{
 			SDL_UnlockMutex(thread->drawMutex);
@@ -1426,8 +1429,8 @@ static int SOFTWARE_drawthread(void* data)
 			SDL_SmoothStretch(thread->src, &thread->sr, thread->dst, &thread->dr);
 
 		thread->drawning = false;
+		SDL_CondSignal(thread->waitCond);
 		SDL_UnlockMutex(thread->drawMutex);
-		if(thread->waiting) SDL_CondSignal(thread->waitCond);
 	}
 	return 0;
 }
@@ -1440,6 +1443,7 @@ void SDL_DrawLightMap_old_MT(SDL_Surface* src, LightMap* lightmap, Sint32 x, Sin
 	#define QUEUE_WORK(tr, start, end)									\
 		do {															\
 			thread = &threadDatas[tr];									\
+			SDL_LockMutex(thread->drawMutex);							\
 			thread->src = src;											\
 			thread->dst = SDL_reinterpret_cast(SDL_Surface*, lightmap);	\
 			thread->lightning = 1;										\
@@ -1447,6 +1451,7 @@ void SDL_DrawLightMap_old_MT(SDL_Surface* src, LightMap* lightmap, Sint32 x, Sin
 			thread->sr = {x, y + (start * scale), scale, scale};		\
 			thread->dr = {width, height, start, end};					\
 			SDL_CondSignal(thread->drawCond);							\
+			SDL_UnlockMutex(thread->drawMutex);						\
 		} while(0)
 
 	SOFTWARE_threadData* thread;
@@ -1481,12 +1486,8 @@ void SDL_DrawLightMap_old_MT(SDL_Surface* src, LightMap* lightmap, Sint32 x, Sin
 	{
 		thread = &threadDatas[i];
 		SDL_LockMutex(thread->drawMutex);
-		if(thread->drawning)
-		{
-			thread->waiting = true;
+		while(thread->drawning)
 			SDL_CondWait(thread->waitCond, thread->drawMutex);
-			thread->waiting = false;
-		}
 		SDL_UnlockMutex(thread->drawMutex);
 	}
 	#undef QUEUE_WORK
@@ -1500,6 +1501,7 @@ void SDL_DrawLightMap_new_MT(SDL_Surface* src, LightMap* lightmap, Sint32 x, Sin
 	#define QUEUE_WORK(tr, start, end)									\
 		do {															\
 			thread = &threadDatas[tr];									\
+			SDL_LockMutex(thread->drawMutex);							\
 			thread->src = src;											\
 			thread->dst = SDL_reinterpret_cast(SDL_Surface*, lightmap);	\
 			thread->lightning = 2;										\
@@ -1507,6 +1509,7 @@ void SDL_DrawLightMap_new_MT(SDL_Surface* src, LightMap* lightmap, Sint32 x, Sin
 			thread->sr = {x, y + (start * scale), scale, scale};		\
 			thread->dr = {width, height, start, end};					\
 			SDL_CondSignal(thread->drawCond);							\
+			SDL_UnlockMutex(thread->drawMutex);						\
 		} while(0)
 
 	SOFTWARE_threadData* thread;
@@ -1541,12 +1544,8 @@ void SDL_DrawLightMap_new_MT(SDL_Surface* src, LightMap* lightmap, Sint32 x, Sin
 	{
 		thread = &threadDatas[i];
 		SDL_LockMutex(thread->drawMutex);
-		if(thread->drawning)
-		{
-			thread->waiting = true;
+		while(thread->drawning)
 			SDL_CondWait(thread->waitCond, thread->drawMutex);
-			thread->waiting = false;
-		}
 		SDL_UnlockMutex(thread->drawMutex);
 	}
 	#undef QUEUE_WORK
@@ -1582,6 +1581,7 @@ Sint32 SDL_SmoothStretch_MT(SDL_Surface* src, SDL_Rect* srcrect, SDL_Surface* ds
 	#define QUEUE_WORK(tr, sx, sy, sw, sh, dx, dy, dw, dh)	\
 		do {												\
 			thread = &threadDatas[tr];						\
+			SDL_LockMutex(thread->drawMutex);							\
 			thread->src = src;								\
 			thread->dst = dst;								\
 			thread->lightning = 0;							\
@@ -1589,6 +1589,7 @@ Sint32 SDL_SmoothStretch_MT(SDL_Surface* src, SDL_Rect* srcrect, SDL_Surface* ds
 			thread->sr = {sx, sy, sw, sh};				    \
 			thread->dr = {dx, dy, dw, dh};				    \
 			SDL_CondSignal(thread->drawCond);				\
+			SDL_UnlockMutex(thread->drawMutex);						\
 		} while(0)
 	
 	SOFTWARE_threadData* thread;
@@ -1615,12 +1616,8 @@ Sint32 SDL_SmoothStretch_MT(SDL_Surface* src, SDL_Rect* srcrect, SDL_Surface* ds
 	{
 		thread = &threadDatas[i];
 		SDL_LockMutex(thread->drawMutex);
-		if(thread->drawning)
-		{
-			thread->waiting = true;
+		while(thread->drawning)
 			SDL_CondWait(thread->waitCond, thread->drawMutex);
-			thread->waiting = false;
-		}
 		SDL_UnlockMutex(thread->drawMutex);
 	}
 	#undef QUEUE_WORK
@@ -1641,7 +1638,6 @@ void SDL_SmoothStretch_init()
 	for(Sint32 i = 0; i < threadCores; ++i)
 	{
 		thread = &threadDatas[i];
-		thread->waiting = false;
 		thread->drawning = false;
 		thread->exiting = false;
 		thread->drawMutex = SDL_CreateMutex();
@@ -1712,8 +1708,10 @@ void SDL_SmoothStretch_shutdown()
 	for(Sint32 i = 0; i < threadCores; ++i)
 	{
 		thread = &threadDatas[i];
+		SDL_LockMutex(thread->drawMutex);
 		thread->exiting = true;
 		SDL_CondSignal(thread->drawCond);
+		SDL_UnlockMutex(thread->drawMutex);
 		SDL_WaitThread(thread->thread, NULL);
 		SDL_DestroyCond(thread->waitCond);
 		SDL_DestroyCond(thread->drawCond);
