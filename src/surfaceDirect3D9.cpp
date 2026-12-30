@@ -20,6 +20,7 @@
 */
 
 #include "surfaceDirect3D9.h"
+#include "GUI_Elements/GUI_Log.h"
 
 #if defined(SDL_VIDEO_RENDER_D3D)
 #include <d3d9.h>
@@ -28,6 +29,8 @@
 extern Engine g_engine;
 extern Uint32 g_spriteCounts;
 extern Uint16 g_pictureCounts;
+extern bool g_inited;
+extern GUI_Log g_logger;
 
 static D3DPRESENT_PARAMETERS d3d9_pparams;
 
@@ -251,6 +254,7 @@ void SurfaceDirect3D9::resetRenderer()
 	if(FAILED(result))
 	{
 		//Restore later
+		m_needReset = true;
 		return;
 	}
 
@@ -639,8 +643,8 @@ void SurfaceDirect3D9::beginScene()
 			d3d9_pparams.FullScreen_RefreshRateInHz = 0;
 		}
 
-		resetRenderer();
 		m_needReset = false;
+		resetRenderer();
 	}
 
 	HRESULT result = IDirect3DDevice9_BeginScene(m_device);
@@ -666,9 +670,23 @@ void SurfaceDirect3D9::endScene()
 	else if(result == D3DERR_DEVICENOTRESET)
 		resetRenderer();
 	if(m_deviceEx)
-		IDirect3DDevice9Ex_PresentEx(m_deviceEx, NULL, NULL, NULL, NULL, (g_engine.isVsync() ? 0 : D3DPRESENT_FORCEIMMEDIATE));
+		result = IDirect3DDevice9Ex_PresentEx(m_deviceEx, NULL, NULL, NULL, NULL, (g_engine.isVsync() ? 0 : D3DPRESENT_FORCEIMMEDIATE));
 	else
-		IDirect3DDevice9_Present(m_device, NULL, NULL, NULL, NULL);
+		result = IDirect3DDevice9_Present(m_device, NULL, NULL, NULL, NULL);
+
+	//The 9Ex device above always answers that it is fine, only Present tells. It used to go unnoticed and
+	//the picture stood still from then on
+	if(result == D3DERR_DEVICEREMOVED || result == D3DERR_DEVICEHUNG)
+	{
+		char message[128];
+		SDL_snprintf(message, sizeof(message), "Direct3D9: the graphics card was lost (0x%08lX), starting the graphics again.", SDL_static_cast(unsigned long, result));
+		g_logger.addLog(LOG_CATEGORY_WARNING, message);
+		SDL_Delay(1000);//the driver needs a moment to come back
+		//g_inited = false should recreate the whole d3d9 interface in next frame
+		g_inited = false;
+	}
+	else if(result == D3DERR_DEVICELOST && m_deviceEx)
+		m_needReset = true;
 }
 
 Direct3D9Texture* SurfaceDirect3D9::getTextureIndex(Direct3D9Texture* texture)
@@ -906,8 +924,11 @@ void SurfaceDirect3D9::beginGameScene()
 		IDirect3DSurface9_Release(m_currentRenderTarget);
 		m_currentRenderTarget = NULL;
 	}
-	IDirect3DTexture9_GetSurfaceLevel(m_gameWindow.m_texture, 0, &m_currentRenderTarget);
-	IDirect3DDevice9_SetRenderTarget(m_device, 0, m_currentRenderTarget);
+	if(m_gameWindow)//missing while the graphics can't be restored yet
+	{
+		IDirect3DTexture9_GetSurfaceLevel(m_gameWindow.m_texture, 0, &m_currentRenderTarget);
+		IDirect3DDevice9_SetRenderTarget(m_device, 0, m_currentRenderTarget);
+	}
 
 	m_viewPortX = 0;
 	m_viewPortY = 0;
