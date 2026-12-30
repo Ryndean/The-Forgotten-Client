@@ -409,7 +409,7 @@ static const char* getChatKeyUse(SDL_Keycode key, Uint16 mods)
 		switch(key)
 		{
 			case SDLK_UP: case SDLK_DOWN: return "Chat history";
-			case SDLK_LEFT: case SDLK_RIGHT: case SDLK_HOME: case SDLK_END: return "Chat selection";
+			case SDLK_LEFT: case SDLK_RIGHT: case SDLK_HOME: case SDLK_END: return "Chat editing";
 			default: break;
 		}
 	}

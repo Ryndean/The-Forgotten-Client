@@ -150,124 +150,46 @@ void GUI_MultiTextBox::onKeyDown(SDL_Event& event)
 			}
 		}
 		break;
+		// Like the 7.72 client: Shift+arrows, Shift+Home and Shift+End only move the marker (the arrow keys alone walk),
+		// so it is easy to go back and add something. Text is marked with the mouse or Ctrl+A.
 		case SDLK_LEFT:
 		{
-			if(event.key.keysym.mod == KMOD_SHIFT)
-			{
-				if(!hasSelection())
-					m_selectionReference = m_cursorPosition;
-
-				moveCursor(-1);
-				setSelection(m_selectionReference, m_cursorPosition);
-			}
-			else
-			{
-				clearSelection();
-				moveCursor(-1);
-			}
+			clearSelection();
+			moveCursor(-1);
 		}
 		break;
 		case SDLK_RIGHT:
 		{
-			if(event.key.keysym.mod == KMOD_SHIFT)
-			{
-				if(!hasSelection())
-					m_selectionReference = m_cursorPosition;
-
-				moveCursor(1);
-				setSelection(m_selectionReference, m_cursorPosition);
-			}
-			else
-			{
-				clearSelection();
-				moveCursor(1);
-			}
+			clearSelection();
+			moveCursor(1);
 		}
 		break;
 		case SDLK_HOME:
 		{
-			if(event.key.keysym.mod == KMOD_SHIFT)
-			{
-				if(m_cursorPosition != 0)
-				{
-					setSelection(m_cursorPosition, 0);
-					setCursor(0);
-				}
-			}
-			else
-			{
-				if(m_cursorPosition != 0)
-				{
-					clearSelection();
-					setCursor(0);
-				}
-			}
+			clearSelection();
+			if(m_cursorPosition != 0)
+				setCursor(0);
 		}
 		break;
 		case SDLK_END:
 		{
-			if(event.key.keysym.mod == KMOD_SHIFT)
-			{
-				if(m_cursorPosition != SDL_static_cast(Uint32, m_sText.length()))
-				{
-					setSelection(m_cursorPosition, SDL_static_cast(Uint32, m_sText.length()));
-					setCursor(SDL_static_cast(Uint32, m_sText.length()));
-				}
-			}
-			else
-			{
-				if(m_cursorPosition != SDL_static_cast(Uint32, m_sText.length()))
-				{
-					clearSelection();
-					setCursor(SDL_static_cast(Uint32, m_sText.length()));
-				}
-			}
+			clearSelection();
+			if(m_cursorPosition != SDL_static_cast(Uint32, m_sText.length()))
+				setCursor(SDL_static_cast(Uint32, m_sText.length()));
 		}
 		break;
 		case SDLK_UP:
 		{
-			if(event.key.keysym.mod == KMOD_SHIFT)
-			{
-				if(m_cursorPosition != 0)
-				{
-					if(!hasSelection())
-						m_selectionReference = m_cursorPosition;
-
-					moveCursorVertically(-1);
-					setSelection(m_selectionReference, m_cursorPosition);
-				}
-			}
-			else
-			{
-				if(m_cursorPosition != 0)
-				{
-					clearSelection();
-					moveCursorVertically(-1);
-				}
-			}
+			clearSelection();
+			if(m_cursorPosition != 0)
+				moveCursorVertically(-1);
 		}
 		break;
 		case SDLK_DOWN:
 		{
-			if(event.key.keysym.mod == KMOD_SHIFT)
-			{
-				if(m_cursorPosition != SDL_static_cast(Uint32, m_sText.length()))
-				{
-					if(!hasSelection())
-						m_selectionReference = m_cursorPosition;
-
-					moveCursorVertically(1);
-					setSelection(m_selectionReference, m_cursorPosition);
-				}
-			}
-			else
-			{
-				if(m_cursorPosition != SDL_static_cast(Uint32, m_sText.length()))
-				{
-					clearSelection();
-					moveCursorVertically(1);
-				}
-			}
+			clearSelection();
+			if(m_cursorPosition != SDL_static_cast(Uint32, m_sText.length()))
+				moveCursorVertically(1);
 		}
 		break;
 		case SDLK_a:
