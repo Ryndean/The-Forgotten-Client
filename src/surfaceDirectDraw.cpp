@@ -200,6 +200,36 @@ bool SurfaceDirectDraw::updateTextureData(DirectDrawTexture& texture, unsigned c
 	return true;
 }
 
+bool SurfaceDirectDraw::uploadTextureData(DirectDrawTexture& texture, unsigned char* data)
+{
+	//This used to be tried until it worked, and the client hung when Windows had taken the surfaces away
+	for(Sint32 i = 0; i < 5 && !m_surfacesLost; ++i)
+	{
+		if(updateTextureData(texture, data))
+			return true;
+
+		SDL_Delay(1);
+	}
+	m_surfacesLost = true;//create everything again at the start of a later frame
+	return false;
+}
+
+void SurfaceDirectDraw::releaseLostSurfaces()
+{
+	if(m_stagging)
+		releaseDirectDrawTexture(m_stagging);
+
+	if(m_pictures)
+	{
+		for(Uint16 i = 0; i < g_pictureCounts; ++i)
+		{
+			if(m_pictures[i])
+				releaseDirectDrawTexture(m_pictures[i]);
+		}
+	}
+	m_binded_texture = NULL;
+}
+
 void SurfaceDirectDraw::releaseDirectDrawTexture(DirectDrawTexture& texture)
 {
 	if(texture.m_texture)
@@ -790,7 +820,20 @@ void SurfaceDirectDraw::beginScene()
 {
 	m_spriteChecker = 0;
 	++m_currentFrame;
-	if(m_needReset)
+	if(m_surfacesLost)
+	{
+		//Wait while another program has the screen for itself
+		HRESULT result = IDirectDraw7_TestCooperativeLevel(m_ddraw7);
+		if(result != DDERR_NOEXCLUSIVEMODE && result != DDERR_EXCLUSIVEMODEALREADYSET)
+		{
+			releaseLostSurfaces();
+			resetRenderer();
+			spriteManagerReset();
+			m_needReset = false;
+			m_surfacesLost = false;
+		}
+	}
+	else if(m_needReset)
 	{
 		resetRenderer();
 		m_needReset = false;
@@ -816,7 +859,7 @@ void SurfaceDirectDraw::endScene()
 		rcRect.bottom = g_engine.getWindowHeight();
 		HRESULT result = IDirectDrawSurface7_Blt(m_primarybuffer, &rcRect, m_backbuffer, &rcRect, DDBLT_WAIT, NULL);
 		if(result == DDERR_SURFACELOST)
-			m_needReset = true;
+			m_surfacesLost = true;
 	}
 	else
 	{
@@ -835,7 +878,7 @@ void SurfaceDirectDraw::endScene()
 		rcRectDest.bottom = m_py + m_windowY + rcRectSrc.bottom;
 		HRESULT result = IDirectDrawSurface7_Blt(m_primarybuffer, &rcRectDest, m_backbuffer, &rcRectSrc, DDBLT_WAIT, NULL);
 		if(result == DDERR_SURFACELOST)
-			m_needReset = true;
+			m_surfacesLost = true;
 	}
 }
 
@@ -1431,9 +1474,9 @@ DirectDrawTexture* SurfaceDirectDraw::loadPicture(DirectDrawTexture* s, Uint16 p
 		}
 	}
 
-	while(!updateTextureData(*s, pixels)) {SDL_Delay(10);}
+	bool uploaded = uploadTextureData(*s, pixels);
 	SDL_free(pixels);
-	return s;
+	return (uploaded ? s : NULL);
 }
 
 void SurfaceDirectDraw::drawFont(Uint16 pictureId, Sint32 x, Sint32 y, const std::string& text, size_t pos, size_t len, Uint8 r, Uint8 g, Uint8 b, Sint16 cX[256], Sint16 cY[256], Sint16 cW[256], Sint16 cH[256])
@@ -1668,8 +1711,10 @@ bool SurfaceDirectDraw::loadSprite(Uint32 spriteId, DirectDrawTexture* texture, 
 	if(!pixels)
 		return false;
 
-	while(!updateTextureData(m_stagging, pixels)) {SDL_Delay(10);}
+	bool uploaded = uploadTextureData(m_stagging, pixels);
 	SDL_free(pixels);
+	if(!uploaded)
+		return false;
 
 	RECT d3drect;
 	d3drect.left = 0;
@@ -1693,8 +1738,10 @@ bool SurfaceDirectDraw::loadSpriteMask(Uint32 spriteId, Uint32 maskSpriteId, Uin
 	if(!pixels)
 		return false;
 
-	while(!updateTextureData(m_stagging, pixels)) {SDL_Delay(10);}
+	bool uploaded = uploadTextureData(m_stagging, pixels);
 	SDL_free(pixels);
+	if(!uploaded)
+		return false;
 
 	RECT d3drect;
 	d3drect.left = 0;
@@ -2011,7 +2058,7 @@ void SurfaceDirectDraw::uploadAutomapTile(DirectDrawTexture* texture, Uint8 colo
 			*ptrpixels++ = 255;
 		}
 	}
-	while(!updateTextureData(*texture, pixels)) {SDL_Delay(10);}
+	uploadTextureData(*texture, pixels);
 	SDL_free(pixels);
 }
 

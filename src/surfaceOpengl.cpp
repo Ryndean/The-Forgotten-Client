@@ -155,7 +155,7 @@ SurfaceOpengl::~SurfaceOpengl()
 
 bool SurfaceOpengl::createOpenGLShader(OpenglShader& program, const char* vertex_shader, const char* pixel_shader)
 {
-	while(OglGetError() != 0)
+	for(Sint32 i = 0; i < 32 && OglGetError() != 0; ++i)//a lost context reports errors forever
 		continue;
 
 	const char* vertex_program[2];
@@ -233,7 +233,7 @@ void SurfaceOpengl::releaseOpenGLShader(OpenglShader& program)
 bool SurfaceOpengl::createOpenGLTexture(OpenglTexture& texture, Uint32 width, Uint32 height, bool linearSampler, bool frameBuffer)
 {
 	releaseOpenGLTexture(texture);
-	while(OglGetError() != 0)
+	for(Sint32 i = 0; i < 32 && OglGetError() != 0; ++i)//a lost context reports errors forever
 		continue;
 
 	texture.m_width = width;
@@ -695,7 +695,7 @@ unsigned char* SurfaceOpengl::getScreenPixels(Sint32& width, Sint32& height, boo
 		return NULL;
 
 	SDL_GL_GetDrawableSize(g_engine.m_window, &width, &height);
-	while(OglGetError() != 0)
+	for(Sint32 i = 0; i < 32 && OglGetError() != 0; ++i)//a lost context reports errors forever
 		continue;
 
 	unsigned char* pixels = SDL_reinterpret_cast(unsigned char*, SDL_malloc(width * height * 4));

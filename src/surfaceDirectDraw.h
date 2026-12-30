@@ -116,6 +116,8 @@ class SurfaceDirectDraw : public Surface
 		
 		bool createDirectDrawTexture(DirectDrawTexture& texture, Uint32 width, Uint32 height, bool linearSampler, bool frameBuffer = false);
 		bool updateTextureData(DirectDrawTexture& texture, unsigned char* data);
+		bool uploadTextureData(DirectDrawTexture& texture, unsigned char* data);
+		void releaseLostSurfaces();
 		void releaseDirectDrawTexture(DirectDrawTexture& texture);
 		void updateTextureScaling(DirectDrawTexture& texture);
 
@@ -230,6 +232,7 @@ class SurfaceDirectDraw : public Surface
 
 		bool m_usingLinearSample = false;
 		bool m_needReset = true;
+		bool m_surfacesLost = false;
 		bool m_fullscreen = false;
 };
 #endif

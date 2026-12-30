@@ -328,7 +328,7 @@ void SurfaceOpenglCore::releaseOpenGLCoreShader(unsigned int& shader)
 bool SurfaceOpenglCore::createOpenGLCoreTexture(OpenglCoreTexture& texture, Uint32 width, Uint32 height, bool linearSampler, bool frameBuffer)
 {
 	releaseOpenGLCoreTexture(texture);
-	while(OglGetError() != 0)
+	for(Sint32 i = 0; i < 32 && OglGetError() != 0; ++i)//a lost context reports errors forever
 		continue;
 
 	texture.m_width = width;
@@ -803,7 +803,7 @@ unsigned char* SurfaceOpenglCore::getScreenPixels(Sint32& width, Sint32& height,
 		return NULL;
 
 	SDL_GL_GetDrawableSize(g_engine.m_window, &width, &height);
-	while(OglGetError() != 0)
+	for(Sint32 i = 0; i < 32 && OglGetError() != 0; ++i)//a lost context reports errors forever
 		continue;
 
 	unsigned char* pixels = SDL_reinterpret_cast(unsigned char*, SDL_malloc(width * height * 4));
